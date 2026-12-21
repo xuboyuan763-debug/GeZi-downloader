@@ -522,6 +522,11 @@ public class ConcurrentStream : TaskStateManagement, IDisposable
         return a.EndOffset.CompareTo(b.EndOffset);
     }
 
+    // 这里**故意**保留 async 修饰符（编译器会报 CS1998）：
+    // 调用方一律 await 这个方法，`async Task` 才能把偶发的 I/O 异常装进返回的 Task；
+    // 而方法体里的写入必须在 lock 内同步完成（Monitor 不能跨 await，见方法内注释）。
+    // 改成「非 async 的 Task 返回方法」会让异常变成同步抛出，语义变了 —— 所以只豁免警告。
+#pragma warning disable CS1998
     private async Task WriteSegmentAsync(long position, byte[] data, int offset, int length)
     {
         // 🚨 _stream（FileStream）不是线程安全的，必须把「定位 + 写」和 FlushAsync 串行化。
@@ -539,6 +544,7 @@ public class ConcurrentStream : TaskStateManagement, IDisposable
 
         return;
     }
+#pragma warning restore CS1998
 
     public long Seek(long offset, SeekOrigin origin)
     {
