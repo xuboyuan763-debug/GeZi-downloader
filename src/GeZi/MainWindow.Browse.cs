@@ -737,6 +737,10 @@ namespace GeZi
         /// 并删掉了本处理器，我们**不采纳**那个改动 —— 单击保持"选中"，双击才进目录。
         /// （该分支里"面包屑路径条可点击跳转"是独立功能，那个我们**采纳了**。）
         /// </summary>
+        // 同上（Android 移植无关）：事件处理器保留 async void，
+        // 是为了让 EnterFolder 里的异常走「异步异常 → 界面提示」这条既有路径，
+        // 不要为了消警告把它改回同步 void（那会让异常直接打到 Dispatcher）。
+#pragma warning disable CS1998
         private async void OnFileListDoubleClick(object sender, MouseButtonEventArgs e)
         {
             var item = FileList.SelectedItem as ShareFileItem;

@@ -680,6 +680,10 @@ namespace GeZi
         /// 读不到令牌时把存储结构记一次日志（只记一次：轮询每两秒一次，否则刷屏）。
         /// 站点改版换 key 名时，这一行就能直接指出新 key，不用再猜。
         /// </summary>
+        // 与 Android 移植无关的一处历史遗留：方法体是纯同步的，但保留 async 修饰符
+        // 才能让异常进返回的 Task（调用方 await）。CI 的「警告即错误」会把它顶成错误，
+        // 所以这里只做定点豁免，不动行为。
+#pragma warning disable CS1998
         private async Task DumpStorageKeysOnceAsync()
         {
             if (_diagLogged)

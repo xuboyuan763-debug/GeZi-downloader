@@ -86,7 +86,10 @@ namespace GeZi.Android
             string publicDir = "/storage/emulated/0/Download/GeZi";
             try
             {
-                if (Build.VERSION.SdkInt >= BuildVersionCodes.R
+                // ⚠️ 必须用 OperatingSystem.IsAndroidVersionAtLeast 而不是比较 Build.VERSION.SdkInt：
+                // 前者能被平台分析器（CA1416）识别成「版本守卫」，后者不能 ——
+                // 用前者才不会在 CI 上把这条调用判成「可能在低版本上执行」。
+                if (OperatingSystem.IsAndroidVersionAtLeast(30)
                     && global::Android.OS.Environment.IsExternalStorageManager)
                 {
                     if (EnsureWritable(publicDir))
