@@ -8,45 +8,66 @@
     主壳：顶栏（品牌 + 灵岛提示）+ 内容区 + 底部页签。
     对应桌面端 MainWindow.xaml 的「标题栏 / 主区 / 侧栏导航」三段式，按手机竖屏重排。
   -->
-  <Grid RowDefinitions="Auto,*,Auto" Background="{StaticResource AppBg}">
+  <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource AppBg}">
 
     <!-- ================= 顶栏 ================= -->
-    <Border Grid.Row="0" Background="{StaticResource Surface}" Padding="16,12">
+    <Border Grid.Row="0" Background="{DynamicResource Surface}" Padding="16,12">
       <StackPanel Spacing="2">
         <TextBlock Text="鸽子下载" Classes="h2" />
         <TextBlock Text="夸克 · UC · 阿里云盘 · 迅雷云盘" Classes="tiny" />
       </StackPanel>
     </Border>
 
+    <!-- ================= 启动异常横幅（有才显示） ================= -->
+    <Border Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top" Margin="0,58,0,0" Padding="14,10"
+            CornerRadius="14" Background="#FF3A1D1F" BorderBrush="{DynamicResource Danger}"
+            BorderThickness="1" IsVisible="{Binding HasStartupError}">
+      <ScrollViewer MaxHeight="180">
+        <TextBlock Text="{Binding StartupError}" Classes="tiny" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextPrimary}" />
+      </ScrollViewer>
+    </Border>
+
     <!-- ================= 灵岛提示（浮在内容之上） ================= -->
     <Border Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Center"
             Margin="0,58,0,0" Padding="14,8" CornerRadius="16"
-            Background="{StaticResource PrimaryLight}" BorderBrush="{StaticResource Primary}"
+            Background="{DynamicResource PrimaryLight}" BorderBrush="{DynamicResource Primary}"
             BorderThickness="1" IsVisible="{Binding ToastVisible}">
-      <TextBlock Text="{Binding Toast}" Classes="sub" Foreground="{StaticResource TextPrimary}" />
+      <TextBlock Text="{Binding Toast}" Classes="sub" Foreground="{DynamicResource TextPrimary}" />
     </Border>
 
     <!-- ================= 内容 ================= -->
     <Grid Grid.Row="1">
 
-      <!-- 解析页 -->
-      <v:ParseView DataContext="{Binding Parse}" IsVisible="{Binding #Root.DataContext.IsParse}" />
+      <!--
+        每个页面外面包一层 Panel，只让 **Panel** 负责可见性：
+        子视图自己带 DataContext（它的视图模型），如果可见性也写在子视图上，
+        就得在那个视图里反向引用主壳的 DataContext —— 跨名称作用域的绑定
+        一旦解析不到会静默失效（页面全空白），排查成本极高。
+      -->
+      <Panel IsVisible="{Binding IsParse}">
+        <v:ParseView DataContext="{Binding Parse}" />
+      </Panel>
 
-      <!-- 任务页 -->
-      <v:TasksView DataContext="{Binding}" IsVisible="{Binding #Root.DataContext.IsTasks}" />
+      <Panel IsVisible="{Binding IsTasks}">
+        <v:TasksView DataContext="{Binding}" />
+      </Panel>
 
-      <!-- 账号页 -->
-      <v:AccountsView DataContext="{Binding Accounts}" IsVisible="{Binding #Root.DataContext.IsAccounts}" />
+      <Panel IsVisible="{Binding IsAccounts}">
+        <v:AccountsView DataContext="{Binding Accounts}" />
+      </Panel>
 
-      <!-- 设置页 -->
-      <v:SettingsView DataContext="{Binding SettingsVm}" IsVisible="{Binding #Root.DataContext.IsSettings}" />
+      <Panel IsVisible="{Binding IsSettings}">
+        <v:SettingsView DataContext="{Binding SettingsVm}" />
+      </Panel>
 
-      <!-- 日志页 -->
-      <v:LogsView DataContext="{Binding}" IsVisible="{Binding #Root.DataContext.IsLogs}" />
+      <Panel IsVisible="{Binding IsLogs}">
+        <v:LogsView DataContext="{Binding}" />
+      </Panel>
     </Grid>
 
     <!-- ================= 底部页签 ================= -->
-    <Border Grid.Row="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+    <Border Grid.Row="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
             BorderThickness="0,1,0,0" Padding="6,6">
       <Grid ColumnDefinitions="*,*,*,*,*">
         <Button Grid.Column="0" Content="解析" Classes="ghost" Command="{Binding Tab0}" />

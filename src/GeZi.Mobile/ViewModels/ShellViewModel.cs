@@ -37,6 +37,7 @@ namespace GeZi.Mobile.ViewModels
         private string _toast = "";
         private bool _toastVisible;
         private int _toastToken;
+        private string _startupError = "";
 
         public ShellViewModel(MobilePaths paths, MobileSettings settings, AccountVault vault,
             PanSession session, LogHub log)
@@ -137,6 +138,22 @@ namespace GeZi.Mobile.ViewModels
                 return running == 0 ? (queued > 0 ? "排队 " + queued : "") : running + " 个在下载";
             }
         }
+
+        /// <summary>
+        /// 启动期降级/异常摘要（空 = 一切正常）。
+        /// 界面上是一条红色横幅：手机上拿不到 logcat，这条横幅就是用户唯一能截给我们的现场。
+        /// </summary>
+        public string StartupError
+        {
+            get { return _startupError; }
+            set
+            {
+                if (Set(ref _startupError, value))
+                    Raise("HasStartupError");
+            }
+        }
+
+        public bool HasStartupError { get { return !string.IsNullOrEmpty(_startupError); } }
 
         /// <summary>顶部提示条文字（对应桌面端灵动岛）。</summary>
         public string Toast

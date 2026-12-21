@@ -25,7 +25,7 @@
                     <TextBlock Text="{Binding DisplayName}" Classes="h2" />
                     <TextBlock Text="{Binding Nick}" Classes="tiny" />
                   </StackPanel>
-                  <Border Grid.Column="1" CornerRadius="10" Padding="10,4" Background="{StaticResource SurfaceAlt}">
+                  <Border Grid.Column="1" CornerRadius="10" Padding="10,4" Background="{DynamicResource SurfaceAlt}">
                     <TextBlock Text="{Binding State}" Classes="tiny" />
                   </Border>
                 </Grid>

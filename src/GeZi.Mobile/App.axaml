@@ -27,20 +27,20 @@
       <Color x:Key="BorderColor">#FF333844</Color>
       <Color x:Key="BorderStrongColor">#FF454C5C</Color>
 
-      <SolidColorBrush x:Key="AppBg" Color="{StaticResource AppBgColor}" />
-      <SolidColorBrush x:Key="Surface" Color="{StaticResource SurfaceColor}" />
-      <SolidColorBrush x:Key="SurfaceAlt" Color="{StaticResource SurfaceAltColor}" />
-      <SolidColorBrush x:Key="SurfaceSunken" Color="{StaticResource SurfaceSunkenColor}" />
-      <SolidColorBrush x:Key="Primary" Color="{StaticResource PrimaryColor}" />
-      <SolidColorBrush x:Key="PrimaryLight" Color="{StaticResource PrimaryLightColor}" />
-      <SolidColorBrush x:Key="Success" Color="{StaticResource SuccessColor}" />
-      <SolidColorBrush x:Key="Warning" Color="{StaticResource WarningColor}" />
-      <SolidColorBrush x:Key="Danger" Color="{StaticResource DangerColor}" />
-      <SolidColorBrush x:Key="TextPrimary" Color="{StaticResource TextPrimaryColor}" />
-      <SolidColorBrush x:Key="TextSecondary" Color="{StaticResource TextSecondaryColor}" />
-      <SolidColorBrush x:Key="TextTertiary" Color="{StaticResource TextTertiaryColor}" />
-      <SolidColorBrush x:Key="Line" Color="{StaticResource BorderColor}" />
-      <SolidColorBrush x:Key="LineStrong" Color="{StaticResource BorderStrongColor}" />
+      <SolidColorBrush x:Key="AppBg" Color="{DynamicResource AppBgColor}" />
+      <SolidColorBrush x:Key="Surface" Color="{DynamicResource SurfaceColor}" />
+      <SolidColorBrush x:Key="SurfaceAlt" Color="{DynamicResource SurfaceAltColor}" />
+      <SolidColorBrush x:Key="SurfaceSunken" Color="{DynamicResource SurfaceSunkenColor}" />
+      <SolidColorBrush x:Key="Primary" Color="{DynamicResource PrimaryColor}" />
+      <SolidColorBrush x:Key="PrimaryLight" Color="{DynamicResource PrimaryLightColor}" />
+      <SolidColorBrush x:Key="Success" Color="{DynamicResource SuccessColor}" />
+      <SolidColorBrush x:Key="Warning" Color="{DynamicResource WarningColor}" />
+      <SolidColorBrush x:Key="Danger" Color="{DynamicResource DangerColor}" />
+      <SolidColorBrush x:Key="TextPrimary" Color="{DynamicResource TextPrimaryColor}" />
+      <SolidColorBrush x:Key="TextSecondary" Color="{DynamicResource TextSecondaryColor}" />
+      <SolidColorBrush x:Key="TextTertiary" Color="{DynamicResource TextTertiaryColor}" />
+      <SolidColorBrush x:Key="Line" Color="{DynamicResource BorderColor}" />
+      <SolidColorBrush x:Key="LineStrong" Color="{DynamicResource BorderStrongColor}" />
     </ResourceDictionary>
   </Application.Resources>
 

@@ -37,7 +37,12 @@ namespace GeZi.Android
     /// </summary>
     [Activity(
         Label = "鸽子下载",
-        Theme = "@android:style/Theme.Material.NoActionBar",
+        // 🚨 必须是 AppCompat 主题（见 Resources/values/styles.xml 里的说明），
+        //    换成平台主题会让 AppCompatActivity 在 onCreate 里直接抛异常 → 闪退。
+        Theme = "@style/GeZiTheme",
+        // Android 12+ 要求带 intent-filter 的 Activity 显式声明 exported，
+        // 不写会在安装/启动阶段直接失败。
+        Exported = true,
         Icon = "@drawable/icon",
         MainLauncher = true,
         ScreenOrientation = ScreenOrientation.Portrait,

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  应用主题（2026-12-21 修闪退）。
+
+  🚨 为什么必须是 Theme.AppCompat 系：
+  Avalonia.Android 的 AvaloniaMainActivity 继承自 AndroidX 的 AppCompatActivity
+  （见 Avalonia.Android 11.2.3 的包依赖：Xamarin.AndroidX.AppCompat 1.6.1.5）。
+  AppCompatActivity 在 onCreate 里会校验当前主题是不是 Theme.AppCompat 的后代，
+  不是就直接抛 IllegalStateException：
+      "You need to use a Theme.AppCompat theme (or descendant) with this activity"
+  —— 表现就是「点开图标，白屏一瞬间，直接闪退」。
+  之前在 Activity 上写的是 @android:style/Theme.Material.NoActionBar（平台主题，
+  不是 AppCompat 后代），这正是第一版装到手机上闪退的根因。
+-->
+<resources>
+  <style name="GeZiTheme" parent="Theme.AppCompat.NoActionBar">
+    <!-- 深色底：Avalonia 首帧之前的那一下不要闪白 -->
+    <item name="android:windowBackground">#FF1A1D23</item>
+    <item name="android:statusBarColor">#FF1E222A</item>
+    <item name="android:navigationBarColor">#FF1E222A</item>
+    <item name="android:windowLightStatusBar">false</item>
+  </style>
+</resources>
