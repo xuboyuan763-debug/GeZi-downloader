@@ -541,21 +541,24 @@ namespace GeZi.Mobile.ViewModels
                 switch (kind)
                 {
                     case PanKind.Quark:
-                        row.Placeholder = "粘贴夸克 Cookie（含 __puus=…）";
-                        row.Help = "电脑浏览器登录 pan.quark.cn → F12 → Network → 任一请求的 Cookie 整串";
+                        row.Placeholder = "备用：手动粘贴 Cookie 串";
+                        row.Help = "点「网页登录」→ 在页面里登录 → 回到本页点「完成」，"
+                                 + "自动读取 __puus（手机上没有 F12，不需要手动找）。";
                         break;
                     case PanKind.Uc:
-                        row.Placeholder = "粘贴 UC Cookie（含 __puus=…）";
-                        row.Help = "登录 drive.uc.cn → 复制请求头里的 Cookie 整串";
+                        row.Placeholder = "备用：手动粘贴 Cookie 串";
+                        row.Help = "点「网页登录」→ 登录 drive.uc.cn → 点「完成」，自动读取 __puus。"
+                                 + "登录态在 Cookie 里，不需要翻请求头。";
                         break;
                     case PanKind.Aliyun:
-                        row.Placeholder = "粘贴 refresh_token 或 access_token";
-                        row.Help = "登录 alipan.com → F12 → 任一请求的 x-canary 里能拿到 token；"
-                                 + "也可以只填 access_token（约 2 小时有效）";
+                        row.Placeholder = "备用：手动粘贴 refresh_token / access_token";
+                        row.Help = "点「网页登录」→ 等页面进到自己的网盘（能看到文件列表）→ 点「完成」。"
+                                 + "阿里把 token 放在页面存储里，会自动取出来（refresh 优先，否则 2 小时有效的 access）。";
                         break;
                     case PanKind.Xunlei:
-                        row.Placeholder = "粘贴 pan_token";
-                        row.Help = "登录 pan.xunlei.com → F12 → Authorization: Bearer 后面那段";
+                        row.Placeholder = "备用：手动粘贴 pan_token";
+                        row.Help = "点「网页登录」→ 登录 pan.xunlei.com → 点「完成」，"
+                                 + "自动取 pan_token 与 deviceid（设备标识必须与签发 token 的那台一致）。";
                         break;
                 }
 
@@ -583,16 +586,44 @@ namespace GeZi.Mobile.ViewModels
             Status = "正在打开 " + row.DisplayName + " 登录页…";
             try
             {
-                string cookie = await AppHooks.WebLogin(row.Kind).ConfigureAwait(true);
-                if (string.IsNullOrWhiteSpace(cookie))
+                var result = await AppHooks.WebLogin(row.Kind).ConfigureAwait(true);
+                if (result == null || result.IsEmpty)
                 {
-                    Status = "已取消网页登录（没有取到 Cookie）";
+                    Status = "已取消网页登录（没有抓到登录态）";
                     return;
                 }
 
-                row.Input = cookie;
-                Status = "已从登录页取到 Cookie，正在保存并校验…";
-                await SaveAsync(row).ConfigureAwait(true);
+                var cred = LoginCredentialExtractor.Extract(row.Kind, result);
+                if (!cred.HasAny)
+                {
+                    Status = row.DisplayName + "：" + cred.Note;
+                    _log.Warn("网页登录未取到可用凭据：" + cred.Note);
+                    return;
+                }
+
+                // 直接写档案（不再经过「输入框 → 保存」那条手工路，避免把整串 Cookie
+                // 塞进 token 字段这种错配）。
+                var a = _vault.Get(row.Kind);
+                a.Kind = row.Kind;
+
+                if (!string.IsNullOrEmpty(cred.Cookie))
+                {
+                    if (row.Kind == PanKind.Quark || row.Kind == PanKind.Uc)
+                        a.Cookie = cred.Cookie;
+                }
+                if (!string.IsNullOrEmpty(cred.RefreshToken)) a.RefreshToken = cred.RefreshToken;
+                if (!string.IsNullOrEmpty(cred.AccessToken)) a.AccessToken = cred.AccessToken;
+                if (!string.IsNullOrEmpty(cred.PanToken)) a.PanToken = cred.PanToken;
+                if (!string.IsNullOrEmpty(cred.DeviceId)) a.DeviceId = cred.DeviceId;
+                if (!string.IsNullOrEmpty(cred.CaptchaToken)) a.CaptchaToken = cred.CaptchaToken;
+
+                _vault.Set(row.Kind, a);
+                _session.Invalidate(row.Kind);
+                row.Input = "";
+
+                Status = row.DisplayName + "：" + cred.Note + "，正在校验…";
+                _log.Info("网页登录：" + row.DisplayName + " → " + cred.Note);
+                await ValidateAsync(row).ConfigureAwait(true);
             }
             catch (Exception ex)
             {

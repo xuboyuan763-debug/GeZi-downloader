@@ -15,6 +15,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/agpl-3.0>.
 
 using System;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Android.App;
 using Android.Content.PM;
@@ -23,6 +24,7 @@ using Android.OS;
 using Android.Views;
 using Android.Webkit;
 using Android.Widget;
+using GeZi.Mobile.Services;
 
 namespace GeZi.Android
 {
@@ -63,7 +65,7 @@ namespace GeZi.Android
         /// 用静态 TCS 而不是 StartActivityForResult：Avalonia 的 MainActivity 里没有干净的
         /// 结果回调时机，而且这条链只需要「拿到 Cookie 或取消」这一个结果。
         /// </summary>
-        internal static TaskCompletionSource<string> Pending;
+        internal static TaskCompletionSource<WebLoginResult> Pending;
 
         private WebView _web;
         private string _url;
@@ -107,7 +109,7 @@ namespace GeZi.Android
             var done = new Button(this) { Text = "完成" };
             done.SetTextColor(Color.ParseColor("#FF0A84FF"));
             done.SetBackgroundColor(Color.Transparent);
-            done.Click += (s, e) => FinishWith(CollectCookies());
+            done.Click += async (s, e) => FinishWith(await CaptureAsync());
             bar.AddView(done);
 
             root.AddView(bar, new LinearLayout.LayoutParams(
@@ -149,6 +151,92 @@ namespace GeZi.Android
             return (int)(v * Resources.DisplayMetrics.Density);
         }
 
+        /// <summary>
+        /// 「完成」时把登录态一次抓全（2026-12-21 第四轮）。
+        /// <para>
+        /// 🚨 手机上**没有 F12**：用户没法自己看请求头复制 Cookie。
+        /// 而四家网盘的登录态根本不在同一个地方 —— 夸克/UC 在 Cookie（__puus），
+        /// 阿里云盘把 token 放在 localStorage，迅雷是 pan_token（可能在存储也可能在 Cookie）。
+        /// 所以这里抓三份材料一起回传，由界面层的 LoginCredentialExtractor 按网盘翻译。
+        /// </para>
+        /// </summary>
+        private async Task<WebLoginResult> CaptureAsync()
+        {
+            var r = new WebLoginResult
+            {
+                Cookie = CollectCookies(),
+                Url = _web != null ? _web.Url : _url,
+            };
+
+            // Object.assign({}, storage) 把 Storage 摊成普通对象，JSON.stringify 才能带出全部键。
+            r.LocalStorage = UnwrapJsString(await EvalAsync(
+                "(function(){try{return JSON.stringify(Object.assign({}, window.localStorage));}"
+                + "catch(e){return '';}})()"));
+            r.SessionStorage = UnwrapJsString(await EvalAsync(
+                "(function(){try{return JSON.stringify(Object.assign({}, window.sessionStorage));}"
+                + "catch(e){return '';}})()"));
+
+            return r;
+        }
+
+        /// <summary>
+        /// 在页面里执行一段 JS 并等结果（1.5 秒超时）。
+        /// EvaluateJavascript 的回调不保证一定回来（页面正在跳转时会丢），所以必须有超时，
+        /// 否则点「完成」会像卡住一样。
+        /// </summary>
+        private Task<string> EvalAsync(string script)
+        {
+            var tcs = new TaskCompletionSource<string>();
+            try
+            {
+                if (_web == null)
+                    return Task.FromResult("");
+
+                _web.EvaluateJavascript(script, new JsValueCallback(tcs));
+            }
+            catch
+            {
+                return Task.FromResult("");
+            }
+
+            return WaitWithTimeoutAsync(tcs.Task, 1500);
+        }
+
+        private static async Task<string> WaitWithTimeoutAsync(Task<string> task, int timeoutMs)
+        {
+            var done = await Task.WhenAny(task, Task.Delay(timeoutMs)).ConfigureAwait(false);
+            return done == task && task.Status == TaskStatus.RanToCompletion ? task.Result : "";
+        }
+
+        /// <summary>EvaluateJavascript 回传的是「JSON 编码过的字符串」，要再解一层。</summary>
+        private static string UnwrapJsString(string raw)
+        {
+            if (string.IsNullOrEmpty(raw) || raw == "null")
+                return "";
+            try
+            {
+                if (raw[0] == '"')
+                    return JsonSerializer.Deserialize<string>(raw) ?? "";
+            }
+            catch { }
+            return raw;
+        }
+
+        private sealed class JsValueCallback : Java.Lang.Object, IValueCallback
+        {
+            private readonly TaskCompletionSource<string> _tcs;
+
+            public JsValueCallback(TaskCompletionSource<string> tcs)
+            {
+                _tcs = tcs;
+            }
+
+            public void OnReceiveValue(Java.Lang.Object value)
+            {
+                _tcs.TrySetResult(value != null ? value.ToString() : "");
+            }
+        }
+
         /// <summary>把 WebView 里当前站点的 Cookie 全部取出来（名字=值; 名字=值）。</summary>
         private string CollectCookies()
         {
@@ -170,7 +258,7 @@ namespace GeZi.Android
             }
         }
 
-        private void FinishWith(string cookie)
+        private void FinishWith(WebLoginResult result)
         {
             if (_finished)
                 return;
@@ -179,7 +267,7 @@ namespace GeZi.Android
             var tcs = Pending;
             Pending = null;
             if (tcs != null)
-                tcs.TrySetResult(cookie);
+                tcs.TrySetResult(result);
 
             Finish();
         }

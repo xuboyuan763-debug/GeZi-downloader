@@ -185,6 +185,15 @@ Signer #1 certificate SHA-256 digest: 78e3200f16e793304d82270089d256460e194fb590
 | **kernel32!DeviceIoControl**（`StorageDeviceProperty` / seek-penalty） | **Linux sysfs**：`/proc/self/mountinfo` 找挂载点 → `/sys/dev/block/<major:minor>` 反查块设备 → `/sys/block/<dev>/queue/rotational`（0=闪存 / 1=机械）+ `removable`（USB/读卡器），device-mapper 追 `slaves` | `DownloadEngine/Storage/DiskMedia.cs` | 已实现：Android 上不再返回 `Unknown`，`TreatsAsHdd` / `IsUsbAttached` / 落盘策略都拿到真实结论 |
 | **ZXing.Net + GDI+（`System.Drawing.Bitmap`）** | **ZXing.Net 0.16.11 + SkiaSharp 2.88.8**：SkiaSharp 解码图片取灰度 → `RGBLuminanceSource` → `BarcodeReaderGeneric` | `Providers/Qr/QrDecoder.Net.cs` | 已实现（原六轮渐进尝试全保留：原图→放大→对比度→二值化→反色→中央裁剪）+ 界面接入口：解析页「识别二维码图片」（系统相册/文件选择 → 识别 → 回填链接） |
 
+### 登录：手机上不需要 F12（第五轮）
+
+| 问题 | 做法 |
+|---|---|
+| Android 没有开发者工具，用户无法看请求头复制 Cookie | 登录页「完成」时**一次性抓三样**：`CookieManager.GetCookie()`、`localStorage` 全量、`sessionStorage` 全量，一起回传给界面层 |
+| 四家登录态不在同一个地方 | `LoginCredentialExtractor` 按网盘翻译：夸克/UC → Cookie 里的 `__puus`；阿里 → 页面存储里的 token（先按 `refresh_token/token/_token/access_token` 键名找，再按形态 `rt_…` / JWT 兜底扫）；迅雷 → `pan_token`（存储或 Cookie）+ `deviceid=div101.<32位>` |
+| 误把整串 Cookie 塞进 token 字段 | 网页登录改为**直接写档案各字段**（不再走「输入框 → 保存」那条手工路）；写完立即 `ValidateAsync` 校验 |
+| 抓不全时用户不知道下一步 | 每个网盘给一句具体原因（例如「没在登录页里看到 __puus，可能还没点登录完成」），并保留「备用：手动粘贴」通道 |
+
 ### 这一轮真正新增的「能力」入口（不是文档承诺，是点得到的按钮）
 
 | 界面 | 位置 | 作用 |

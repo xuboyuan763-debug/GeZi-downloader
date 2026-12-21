@@ -210,11 +210,11 @@ namespace GeZi.Android
         /// 打开系统 WebView 登录页，返回该网盘的 Cookie（用户取消返回 null）。
         /// 与桌面端「WebView2 登录窗口 → 读 Cookie」完全同构：同一个站、同一套 Cookie 语义。
         /// </summary>
-        private Task<string> StartWebLoginAsync(PanKind kind)
+        private Task<WebLoginResult> StartWebLoginAsync(PanKind kind)
         {
             try
             {
-                var tcs = new TaskCompletionSource<string>();
+                var tcs = new TaskCompletionSource<WebLoginResult>();
                 LoginWebActivity.Pending = tcs;
 
                 var intent = new global::Android.Content.Intent(this, typeof(LoginWebActivity));
@@ -227,7 +227,7 @@ namespace GeZi.Android
             catch (Exception ex)
             {
                 Log.Warn(Tag, "启动登录页失败：" + ex.Message);
-                return Task.FromResult<string>(null);
+                return Task.FromResult<WebLoginResult>(null);
             }
         }
 

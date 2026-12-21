@@ -20,10 +20,11 @@ namespace GeZi.Mobile.Services
     public static class AppHooks
     {
         /// <summary>
-        /// 打开内嵌网页登录，返回该网盘的 Cookie 串；用户取消返回 null。
-        /// 对应桌面端的 WebView2 登录窗口。
+        /// 打开内嵌网页登录，返回抓到的 Cookie + 页面存储；用户取消返回 null。
+        /// 对应桌面端的 WebView2 登录窗口 —— 但手机上没人能按 F12，
+        /// 所以这里必须把「登录态在哪」一次性抓全（见 <see cref="WebLoginResult"/>）。
         /// </summary>
-        public static Func<PanKind, Task<string>> WebLogin { get; set; }
+        public static Func<PanKind, Task<WebLoginResult>> WebLogin { get; set; }
 
         public static bool HasWebLogin
         {

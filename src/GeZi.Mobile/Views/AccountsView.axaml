@@ -12,7 +12,7 @@
 
       <TextBlock Text="账号" Classes="h1" Margin="4,0,0,0" />
       <TextBlock Classes="tiny" Margin="4,0,0,0"
-                 Text="在浏览器里登录对应网盘 → 复制 Cookie / token → 粘到下面。凭据用 AES-GCM 加密后存在应用私有目录，不进备份包。" />
+                 Text="点卡片上的「网页登录」：在应用内登录页登录，点「完成」后自动读取登录态（手机上没有 F12，不用手动复制 Cookie）。凭据用 Android Keystore 加密，只存在应用私有目录。" />
 
       <TextBlock Text="{Binding Status}" Classes="sub" Margin="4,0,0,0" />
 
