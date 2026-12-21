@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GeZi.Mobile.Views.SettingsView">
+  <!--
+    设置页：只保留手机上真的有意义的项。
+    桌面端设置页（MainWindow.Settings.cs，1286 行）里的托盘常驻、悬浮小窗、边下边播、
+    内嵌浏览器、机械盘保护等在 Android 上不存在或由系统接管，故不呈现。
+  -->
+  <ScrollViewer>
+    <StackPanel Margin="14" Spacing="12">
+
+      <TextBlock Text="下载" Classes="h2" />
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="单文件并发档位" Classes="tiny" />
+          <ComboBox SelectedIndex="{Binding TierIndex}" ItemsSource="{Binding TierOptions}" />
+          <TextBlock Text="{Binding ThreadsText}" Classes="tiny" />
+          <TextBlock Text="同时在下的文件数" Classes="tiny" />
+          <NumericUpDown Value="{Binding ParallelFiles}" Minimum="1" Maximum="6" Increment="1" />
+          <TextBlock Text="全场限速" Classes="tiny" />
+          <ComboBox SelectedIndex="{Binding SpeedIndex}" ItemsSource="{Binding SpeedOptions}" />
+          <CheckBox IsChecked="{Binding StrictVerify}" Content="严格校验（收尾做全量/抽样哈希）" />
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="存储" Classes="h2" />
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="下载目录" Classes="tiny" />
+          <TextBlock Text="{Binding DownloadDir}" Classes="sub" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="选择目录" Classes="ghost" Click="OnPick" />
+            <Button Content="保存设置" Classes="primary" Command="{Binding SaveCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="外观" Classes="h2" />
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="主题" Classes="tiny" />
+          <ComboBox SelectedIndex="{Binding ThemeIndex}" ItemsSource="{Binding ThemeOptions}" />
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="{Binding Status}" Classes="sub" TextWrapping="Wrap" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

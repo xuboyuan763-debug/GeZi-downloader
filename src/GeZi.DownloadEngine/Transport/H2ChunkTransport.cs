@@ -580,6 +580,7 @@ namespace GeZi.DownloadEngine.Transport
 
         private static Conn Create()
         {
+#if NETFRAMEWORK
             var handler = new WinHttpHandler();
             // 不解压：量的是原始载荷，与 h1 通道行为一致。
             handler.AutomaticDecompression = DecompressionMethods.None;
@@ -593,9 +594,20 @@ namespace GeZi.DownloadEngine.Transport
             // 注意这是"两次数据到达之间"的超时，不是"读完一片"的超时：
             // 慢速流每读到一块就重置，不会被误杀。
             handler.ReceiveDataTimeout = TimeSpan.FromSeconds(60);
+#else
+            // Android（net8.0）：没有 WinHttpHandler（那是 Windows 专用的 WinHTTP 封装）。
+            // .NET 8 的 SocketsHttpHandler 原生支持 ALPN/HTTP/2，所以同一个 8×96 池模型照用。
+            // 差异只有一处：托管 handler 没有「读数据超时」这种东西，
+            // 僵尸流交给分片看门狗（SlowWatchdog）判定 —— 那条路本来就是最终裁决者。
+            var handler = new SocketsHttpHandler();
+            handler.AutomaticDecompression = DecompressionMethods.None;
+            handler.ConnectTimeout = TimeSpan.FromSeconds(30);
+            handler.EnableMultipleHttp2Connections = true;   // 同一端点允许多条 h2 连接（= 池的意义）
+            handler.MaxConnectionsPerServer = int.MaxValue;
+#endif
 
             var client = new HttpClient(handler);
-            // 请求级超时交给 handler 的四个超时；HttpClient 自己的超时会把
+            // 请求级超时交给 handler 的超时；HttpClient 自己的超时会把
             // 长时间传输的请求整体掐掉。
             client.Timeout = Timeout.InfiniteTimeSpan;
 

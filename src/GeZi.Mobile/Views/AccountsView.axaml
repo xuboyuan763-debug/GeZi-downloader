@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GeZi.Mobile.Views.AccountsView">
+  <!--
+    账号页：四家各一张卡片。
+    桌面端这块是「账号列表弹窗 + 内嵌 WebView2 登录窗口」；Android 上换成「粘贴凭据 + 校验」，
+    原因写在 AccountsViewModel 的注释里（系统沙箱拿不到别家 Cookie、也没有 WebView2 运行时）。
+  -->
+  <ScrollViewer>
+    <StackPanel Margin="14" Spacing="12">
+
+      <TextBlock Text="账号" Classes="h2" />
+      <TextBlock Classes="tiny" TextWrapping="Wrap"
+                 Text="手机端登录方式：在浏览器里登录对应网盘 → 复制 Cookie / token → 粘到下面。凭据用 AES-GCM 加密后存在应用私有目录，不会进备份包。" />
+
+      <TextBlock Text="{Binding Status}" Classes="sub" TextWrapping="Wrap" />
+
+      <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Classes="card" Margin="0,0,0,10">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Grid.Column="0">
+                    <TextBlock Text="{Binding DisplayName}" Classes="h2" />
+                    <TextBlock Text="{Binding Nick}" Classes="tiny" />
+                  </StackPanel>
+                  <Border Grid.Column="1" CornerRadius="10" Padding="10,4" Background="{StaticResource SurfaceAlt}">
+                    <TextBlock Text="{Binding State}" Classes="tiny" />
+                  </Border>
+                </Grid>
+
+                <TextBlock Text="{Binding Help}" Classes="tiny" TextWrapping="Wrap" />
+
+                <TextBox Text="{Binding Input}" Watermark="{Binding Placeholder}" />
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="保存并校验" Classes="primary" Click="OnSave" />
+                  <Button Content="粘贴" Classes="ghost" Click="OnPaste" />
+                  <Button Content="退出登录" Classes="ghost" Click="OnLogout" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

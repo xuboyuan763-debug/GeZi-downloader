@@ -1,4 +1,4 @@
-// GeZi —— 多网盘下载器 (Multi-cloud downloader)
+﻿// GeZi —— 多网盘下载器 (Multi-cloud downloader)
 // Copyright (C) 2026  Yi Yuan
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as published by
@@ -74,6 +74,12 @@ namespace GeZi.Services
         /// </summary>
         private async Task<string> GetStringAsync(string url, CancellationToken ct)
         {
+            // net8.0/Android：WebRequest/HttpWebRequest 被标记为过时（SYSLIB0014），但**仍然可用**
+            // （.NET 里由托管实现接管 http/https）。这里只压掉警告、不换实现：
+            // 换成 HttpClient 会改变超时/Abort 的语义（ct.Register(request.Abort) 是这套代码
+            // 取消更新的关键），而本次移植的纪律是「net48 行为不变」。
+            // ⚠️ 本目标只在 Android 上跑；未来若要做统一实现，应连同 net48 一起换掉并重新验证取消路径。
+#pragma warning disable SYSLIB0014
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.Method = "GET";
             request.UserAgent = UserAgent;
@@ -99,6 +105,7 @@ namespace GeZi.Services
             {
                 return null;
             }
+#pragma warning restore SYSLIB0014
         }
 
         /// <summary>把 GitHub 的 release JSON 解析成 <see cref="GitHubRelease"/>。</summary>

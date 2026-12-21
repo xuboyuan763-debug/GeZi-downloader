@@ -1,7 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net48</TargetFramework>
+    <!--
+      Android 移植（2026-12-21）：新增 net8.0 目标。
+      net48 = Windows 桌面端（WPF）继续使用的目标；net8.0 = Android 端与跨平台自检。
+      平台差异全部收在条件引用 + 条件编译里：
+        · DataContractJsonSerializer → net8 不在共享框架内，改引 System.Runtime.Serialization.Json 包
+        · Microsoft.Win32.Registry     → net8 编译期可用，运行时非 Windows 抛 PlatformNotSupportedException
+                                        （见 Diagnostics/DiagnosticsPack.cs 里的降级注释）
+    -->
+    <TargetFrameworks>net48;net8.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AssemblyName>GeZi.Application</AssemblyName>
@@ -9,8 +17,10 @@
     <Product>鸽子下载</Product>
     <AssemblyTitle>鸽子下载</AssemblyTitle>
     <Version>2.4.5</Version>
-    <PlatformTarget>x64</PlatformTarget>
-    <Prefer32Bit>false</Prefer32Bit>
+    <!-- 与主程序一致：统一 x64（混用位数会 0x8007000B）。
+         net8.0 目标不设位数（Android 只有 arm64/arm 两种，由运行时决定）。 -->
+    <PlatformTarget Condition="'$(TargetFramework)' == 'net48'">x64</PlatformTarget>
+    <Prefer32Bit Condition="'$(TargetFramework)' == 'net48'">false</Prefer32Bit>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
   </PropertyGroup>
@@ -19,12 +29,34 @@
     <ProjectReference Include="..\GeZi.Core\GeZi.Core.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
+  <!-- ================= net48（Windows 桌面端）================= -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <Reference Include="System.Net.Http" />
-    <!-- 诊断包 zip -->
+    <!-- 诊断包 zip（ZipArchive） -->
     <Reference Include="System.IO.Compression" />
     <!-- 更新检查的 DataContractJsonSerializer -->
     <Reference Include="System.Runtime.Serialization" />
   </ItemGroup>
+
+  <!-- ================= net8.0（Android 端）=================
+       System.Net.Http / System.IO.Compression(ZipArchive) 在共享框架内，不需要引用。
+       DataContractJsonSerializer 也在共享框架内（System.Private.DataContractSerialization），
+       试过补 System.Runtime.Serialization.Json 兼容包：4.0.0 只提供 .NET Framework 资产，
+       会引出一条 NU1701（「可能不完全兼容」）却没有实际作用，所以干脆不引。 -->
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <!--
+      net8.0（Android）目标要关掉三类「过时 API」警告：
+        · SYSLIB0014 —— WebRequest / HttpWebRequest / ServicePoint 被标记过时。
+          引擎的 h1 分片通道与连接预算就是建在这套 API 上的（net48 下也在用），
+          在 .NET 8 里它们仍然完整可用（只是不再演进）。换 HttpClient 是另一场重构，
+          不属于这次移植的范围。
+        · SYSLIB0021 —— SHA256CryptoServiceProvider 这类派生加密类型过时；
+          net8 上仍可用，且桌面端与 Android 端必须产出同一份哈希结果，不能换实现。
+        · CS1998 —— 「async 方法里没有 await」，是 Release 下历史遗留的一处写法。
+      这些警告在 net48 下不会出现（那边的 BCL 没打这些标记），所以只在 net8.0 关。
+    -->
+    <NoWarn>$(NoWarn);SYSLIB0014;SYSLIB0021;CS1998</NoWarn>
+  </PropertyGroup>
 
 </Project>

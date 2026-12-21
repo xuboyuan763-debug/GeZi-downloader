@@ -69,6 +69,14 @@ namespace GeZi.Core.Support
         /// </summary>
         public static string GetVersion()
         {
+#if !NETFRAMEWORK
+            // Android / Linux：没有 WebView2（那是 Windows 上的 Edge 组件）。
+            // 直接返回空串，等价于「没装运行时」—— 上层据此把「内嵌登录」入口置灰，
+            // 这正是桌面端缺运行时的既有行为。加这个判断同时让 CA1416 静态分析
+            // 认清「注册表只在 Windows 上碰」。
+            if (!OperatingSystem.IsWindows())
+                return "";
+#endif
             // 64 位系统上 per-machine 安装写在 WOW6432Node 下
             string[] paths =
             {
@@ -92,6 +100,10 @@ namespace GeZi.Core.Support
 
         private static string TryReadPv(RegistryHive hive, string subKey)
         {
+#if !NETFRAMEWORK
+            if (!OperatingSystem.IsWindows())
+                return null;
+#endif
             try
             {
                 using (var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Default))

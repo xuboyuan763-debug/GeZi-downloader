@@ -17,10 +17,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Security.AccessControl;
 using System.Security.Cryptography;
-using System.Security.Principal;
 using System.Text;
+#if NETFRAMEWORK
+using System.Security.AccessControl;
+using System.Security.Principal;
+#endif
 
 namespace GeZi.Core.Support
 {
@@ -238,6 +240,7 @@ namespace GeZi.Core.Support
             }
         }
 
+#if NETFRAMEWORK
         /// <summary>把密钥文件 ACL 收紧到当前用户（断开继承）。失败不影响功能。</summary>
         private static void HardenAcl(string path)
         {
@@ -259,6 +262,13 @@ namespace GeZi.Core.Support
                 // 某些文件系统（FAT/网络盘）不支持 ACL；密钥仍可用，只是权限依赖目录本身。
             }
         }
+#else
+        // Android / Linux：没有 Windows ACL。密钥文件落在应用私有目录
+        // （Android 是 /data/data/<包名>/files，由系统沙箱隔离），不需要额外收紧权限。
+        private static void HardenAcl(string path)
+        {
+        }
+#endif
 
         /// <summary>
         /// 加密明文。已是密文则原样返回；空字符串返回空字符串。
@@ -273,7 +283,7 @@ namespace GeZi.Core.Support
             try
             {
                 byte[] raw = Encoding.UTF8.GetBytes(plain);
-                byte[] enc = ProtectedData.Protect(raw, GetEntropy(), DataProtectionScope.CurrentUser);
+                byte[] enc = DoProtect(raw, GetEntropy());
                 return Prefix + Convert.ToBase64String(enc);
             }
             catch (Exception ex)
@@ -320,6 +330,18 @@ namespace GeZi.Core.Support
 
         private static bool TryUnprotect(byte[] enc, byte[] entropy, out byte[] raw)
         {
+            return TryDoUnprotect(enc, entropy, out raw);
+        }
+
+#if NETFRAMEWORK
+        // ================= Windows：DPAPI（CurrentUser 作用域）=================
+        private static byte[] DoProtect(byte[] raw, byte[] entropy)
+        {
+            return ProtectedData.Protect(raw, entropy, DataProtectionScope.CurrentUser);
+        }
+
+        private static bool TryDoUnprotect(byte[] enc, byte[] entropy, out byte[] raw)
+        {
             try
             {
                 raw = ProtectedData.Unprotect(enc, entropy, DataProtectionScope.CurrentUser);
@@ -331,5 +353,72 @@ namespace GeZi.Core.Support
                 return false;
             }
         }
+#else
+        // ================= Android / Linux：AES-256-GCM =================
+        // Android 上没有 DPAPI。这里用「独立密钥文件派生 256 位密钥 + AES-GCM」：
+        //   · 密钥文件在应用私有目录，其它应用读不到（Android 沙箱），也不进备份包；
+        //   · 每次加密随机 12 字节 nonce，GCM Tag 16 字节，密文自带完整性校验；
+        //   · 密文布局：nonce(12) || tag(16) || ciphertext。
+        // ⚠️ 与 Windows 那份 DPAPI 密文**互不通用**：同一个账号档案跨端拷贝过去
+        //    会解不开（按“未登录”处理，重新登录即可）。这是两个平台的密钥体系决定的，
+        //    不是 bug —— 两边都只在各自设备上保存登录态。
+        private const int NonceSize = 12;
+        private const int TagSize = 16;
+
+        private static byte[] DeriveKey(byte[] entropy)
+        {
+            // 密钥文件是 32 字节随机数，但回退用的内置熵长度不足 32，统一走 SHA-256 派生。
+            using (var sha = SHA256.Create())
+                return sha.ComputeHash(entropy ?? LegacyEntropy);
+        }
+
+        private static byte[] DoProtect(byte[] raw, byte[] entropy)
+        {
+            byte[] key = DeriveKey(entropy);
+            byte[] nonce = new byte[NonceSize];
+            using (var rng = RandomNumberGenerator.Create())
+                rng.GetBytes(nonce);
+
+            byte[] tag = new byte[TagSize];
+            byte[] cipher = new byte[raw.Length];
+            using (var gcm = new AesGcm(key, TagSize))
+                gcm.Encrypt(nonce, raw, cipher, tag);
+
+            byte[] packed = new byte[NonceSize + TagSize + cipher.Length];
+            Buffer.BlockCopy(nonce, 0, packed, 0, NonceSize);
+            Buffer.BlockCopy(tag, 0, packed, NonceSize, TagSize);
+            Buffer.BlockCopy(cipher, 0, packed, NonceSize + TagSize, cipher.Length);
+            return packed;
+        }
+
+        private static bool TryDoUnprotect(byte[] enc, byte[] entropy, out byte[] raw)
+        {
+            raw = null;
+            if (enc == null || enc.Length < NonceSize + TagSize)
+                return false;
+
+            try
+            {
+                byte[] key = DeriveKey(entropy);
+                byte[] nonce = new byte[NonceSize];
+                byte[] tag = new byte[TagSize];
+                byte[] cipher = new byte[enc.Length - NonceSize - TagSize];
+                Buffer.BlockCopy(enc, 0, nonce, 0, NonceSize);
+                Buffer.BlockCopy(enc, NonceSize, tag, 0, TagSize);
+                Buffer.BlockCopy(enc, NonceSize + TagSize, cipher, 0, cipher.Length);
+
+                byte[] plain = new byte[cipher.Length];
+                using (var gcm = new AesGcm(key, TagSize))
+                    gcm.Decrypt(nonce, cipher, tag, plain);
+                raw = plain;
+                return true;
+            }
+            catch
+            {
+                raw = null;
+                return false;
+            }
+        }
+#endif
     }
 }

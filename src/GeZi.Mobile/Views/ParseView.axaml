@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GeZi.Mobile.Views.ParseView">
+  <!--
+    解析页：粘贴分享链接 → 解析 → 勾文件 → 下载。
+    对应桌面端 MainWindow.xaml 的「链接输入区 + 分享文件列表」两块（那里是左右分栏，
+    这里是上下堆叠 —— 手机竖屏只有一列可用）。
+  -->
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="14" >
+
+    <Border Grid.Row="0" Classes="card">
+      <StackPanel Spacing="10">
+        <TextBlock Text="分享链接" Classes="tiny" />
+        <TextBox Text="{Binding Link}" Watermark="粘贴夸克 / UC / 阿里 / 迅雷分享链接或整段文案"
+                 AcceptsReturn="True" TextWrapping="Wrap" Height="72" />
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox Grid.Column="0" Text="{Binding Passcode}" Watermark="提取码（没有就留空）" />
+          <Button Grid.Column="1" Content="粘贴" Classes="ghost" Margin="8,0,0,0"
+                  Command="{Binding PasteCommand}" />
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <Button Grid.Column="0" Content="解析" Classes="primary" Command="{Binding ParseCommand}" />
+          <Button Grid.Column="1" Content="返回上级" Classes="ghost" Margin="8,0,0,0"
+                  Command="{Binding UpCommand}" />
+          <Button Grid.Column="2" Content="全选" Classes="ghost" Margin="8,0,0,0" Click="OnSelectAll" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <TextBlock Grid.Row="1" Text="{Binding Status}" Classes="sub" Margin="2,12,2,6" TextWrapping="Wrap" />
+
+    <TextBlock Grid.Row="2" Text="{Binding Title}" Classes="tiny" Margin="2,0,2,6" TextWrapping="Wrap" />
+
+    <Border Grid.Row="3" Classes="card" Padding="0">
+      <ListBox ItemsSource="{Binding Items}" Background="Transparent">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid ColumnDefinitions="Auto,*,Auto" Height="64">
+              <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" IsVisible="{Binding !IsDir}"
+                        VerticalAlignment="Center" />
+              <TextBlock Grid.Column="0" Text="{Binding Icon}" FontSize="20" VerticalAlignment="Center"
+                         IsVisible="{Binding IsDir}" Margin="10,0,0,0" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,8,0">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxLines="2"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="{Binding SizeText}" Classes="tiny" />
+              </StackPanel>
+              <Button Grid.Column="2" Content="进入" Classes="ghost" IsVisible="{Binding IsDir}"
+                      Click="OnEnterDir" Margin="0,0,8,0" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+      <Button Grid.Column="0" Content="下载所选（免转存）" Classes="primary"
+              Command="{Binding DownloadCommand}" />
+      <Button Grid.Column="1" Content="全部下载" Classes="ghost" Margin="8,0,0,0"
+              Command="{Binding DownloadAllCommand}" />
+    </Grid>
+  </Grid>
+</UserControl>

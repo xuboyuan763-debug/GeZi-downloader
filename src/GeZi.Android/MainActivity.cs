@@ -1,0 +1,181 @@
+// GeZi —— 多网盘下载器 (Multi-cloud downloader)
+// Copyright (C) 2026  Yi Yuan
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/agpl-3.0>.
+
+using System;
+using System.IO;
+using Android.App;
+using Android.Content.PM;
+using Android.OS;
+using Android.Views;
+using Avalonia;
+using Avalonia.Android;
+using GeZi.Mobile;
+using GeZi.Mobile.Services;
+
+namespace GeZi.Android
+{
+    /// <summary>
+    /// Android 唯一入口（对应桌面端的 <c>GeZi.App</c>）。
+    /// <para>
+    /// 职责只有三件：① 把两个根目录注入 <see cref="MobilePaths"/>；
+    /// ② 把 Activity 生命周期交给 Avalonia；③ 申请「能写下载目录」的那条权限。
+    /// 业务一律在 <see cref="GeZi.Mobile"/> 里，不写在 Activity 里。
+    /// </para>
+    /// </summary>
+    [Activity(
+        Label = "鸽子下载",
+        Theme = "@android:style/Theme.Material.NoActionBar",
+        Icon = "@drawable/icon",
+        MainLauncher = true,
+        ScreenOrientation = ScreenOrientation.Portrait,
+        ConfigurationChanges = ConfigChanges.Orientation
+            | ConfigChanges.ScreenSize
+            | ConfigChanges.UiMode
+            | ConfigChanges.KeyboardHidden)]
+    public class MainActivity : AvaloniaMainActivity<App>
+    {
+        protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
+        {
+            // Skia 是 Avalonia 在 Android 上的唯一渲染后端，必须显式挂上。
+            return base.CustomizeAppBuilder(builder).UseAndroid().UseSkia();
+        }
+
+        protected override void OnCreate(Bundle savedInstanceState)
+        {
+            // 🚨 必须在 base.OnCreate 之前注入：base 里会立刻构造 Avalonia App，
+            //    AppBoot 紧接着就读 MobilePaths.Current 去加载设置和账号档案。
+            //    顺序反了的话，账号会被读写到「当前工作目录」下的一个临时目录里
+            //    —— 表现是「每次启动都要重新登录」，极难定位。
+            MobilePaths.Current = new MobilePaths(
+                FilesDir != null ? FilesDir.AbsolutePath : System.IO.Path.GetTempPath(),
+                ResolveDownloadDir());
+
+            base.OnCreate(savedInstanceState);
+
+            RequestWritePermission();
+        }
+
+        /// <summary>
+        /// 选下载目录：
+        /// <list type="number">
+        /// <item>Android 11+ 拿到「所有文件访问」→ 用公共目录 <c>/storage/emulated/0/Download/GeZi</c>
+        /// （文件管理器、其它播放器都能直接看到，这才是手机上正常的下载落点）。</item>
+        /// <item>否则退回应用专属外部目录 <c>/storage/emulated/0/Android/data/cn.gezi.downloader/files/Download</c>
+        /// —— 不需要任何权限，但只有本应用和「通过 USB 连电脑」能访问。</item>
+        /// </list>
+        /// <para>
+        /// 这里**不**默认去要 MANAGE_EXTERNAL_STORAGE（那是一个需要用户单独去系统设置点开的授权，
+        /// 上来就弹会让第一次使用变成一道墙）。用户可以事后在设置页里换目录（走 SAF，天然有权限）。
+        /// </para>
+        /// </summary>
+        private string ResolveDownloadDir()
+        {
+            string publicDir = "/storage/emulated/0/Download/GeZi";
+            try
+            {
+                if (Build.VERSION.SdkInt >= BuildVersionCodes.R
+                    && global::Android.OS.Environment.IsExternalStorageManager)
+                {
+                    if (EnsureWritable(publicDir))
+                        return publicDir;
+                }
+                else if (Build.VERSION.SdkInt < BuildVersionCodes.R)
+                {
+                    // Android 10 及以下：一次 WRITE_EXTERNAL_STORAGE 就能写公共目录。
+                    if (EnsureWritable(publicDir))
+                        return publicDir;
+                }
+            }
+            catch
+            {
+                // 判断不了就退回应用专属目录，保底能用。
+            }
+
+            try
+            {
+                var external = GetExternalFilesDir(null);
+                if (external != null)
+                {
+                    string fallback = Path.Combine(external.AbsolutePath, "Download");
+                    Directory.CreateDirectory(fallback);
+                    return fallback;
+                }
+            }
+            catch { }
+
+            string privateFallback = Path.Combine(FilesDir.AbsolutePath, "Download");
+            Directory.CreateDirectory(privateFallback);
+            return privateFallback;
+        }
+
+        private static bool EnsureWritable(string dir)
+        {
+            try
+            {
+                Directory.CreateDirectory(dir);
+                string probe = Path.Combine(dir, ".gezi-write-probe");
+                File.WriteAllText(probe, "ok");
+                File.Delete(probe);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Android 10 及以下要一次存储写权限（11+ 走上面的「所有文件访问」判断）。</summary>
+        private void RequestWritePermission()
+        {
+            try
+            {
+                if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
+                    return;
+
+                if (CheckSelfPermission(global::Android.Manifest.Permission.WriteExternalStorage)
+                    != global::Android.Content.PM.Permission.Granted)
+                {
+                    RequestPermissions(
+                        new[] { global::Android.Manifest.Permission.WriteExternalStorage },
+                        1001);
+                }
+            }
+            catch
+            {
+                // 权限拿不到不影响启动：下载会落到应用专属目录。
+            }
+        }
+
+        public override void OnRequestPermissionsResult(int requestCode,
+            string[] permissions, global::Android.Content.PM.Permission[] grantResults)
+        {
+            base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+            if (requestCode != 1001)
+                return;
+
+            // 拿到了就重建一次路径（用户会看到下载目录变成公共 Downloads/GeZi）。
+            try
+            {
+                if (grantResults != null && grantResults.Length > 0
+                    && grantResults[0] == global::Android.Content.PM.Permission.Granted)
+                {
+                    MobilePaths.Current.DownloadDir = "/storage/emulated/0/Download/GeZi";
+                }
+            }
+            catch { }
+        }
+    }
+}

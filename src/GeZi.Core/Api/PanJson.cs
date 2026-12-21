@@ -17,7 +17,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Web.Script.Serialization;
 
 namespace GeZi.Core.Api
 {
@@ -46,7 +45,7 @@ namespace GeZi.Core.Api
                 return null;
             try
             {
-                return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(json);
+                return JsonBridge.Deserialize(json);
             }
             catch
             {
@@ -56,7 +55,7 @@ namespace GeZi.Core.Api
 
         public static string Serialize(object o)
         {
-            return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(o);
+            return JsonBridge.Serialize(o);
         }
 
         public static Dictionary<string, object> AsDict(object o)

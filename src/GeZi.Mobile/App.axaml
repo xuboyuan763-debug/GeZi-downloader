@@ -1,0 +1,51 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GeZi.Mobile.App"
+             RequestedThemeVariant="Default">
+
+  <!--
+    Android 端外观（2026-12-21 移植）。
+    色值直接取自桌面端的 Resources/Colors.Dark.xaml 与 Colors.Light.xaml —— **不是重新调色**，
+    这样两端看起来是同一个产品。键名也照抄（AppBg / Surface / Primary / TextPrimary…），
+    以后要改主题时两边对得上。
+  -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <!-- 深色（默认） -->
+      <Color x:Key="AppBgColor">#FF1A1D23</Color>
+      <Color x:Key="SurfaceColor">#FF22262E</Color>
+      <Color x:Key="SurfaceAltColor">#FF282D36</Color>
+      <Color x:Key="SurfaceSunkenColor">#FF15181D</Color>
+      <Color x:Key="PrimaryColor">#FF5B74F0</Color>
+      <Color x:Key="PrimaryLightColor">#FF232A47</Color>
+      <Color x:Key="SuccessColor">#FF10B981</Color>
+      <Color x:Key="WarningColor">#FFF59E0B</Color>
+      <Color x:Key="DangerColor">#FFEF4444</Color>
+      <Color x:Key="TextPrimaryColor">#FFE8EAF0</Color>
+      <Color x:Key="TextSecondaryColor">#FFA8B0C0</Color>
+      <Color x:Key="TextTertiaryColor">#FF8A93A6</Color>
+      <Color x:Key="BorderColor">#FF333844</Color>
+      <Color x:Key="BorderStrongColor">#FF454C5C</Color>
+
+      <SolidColorBrush x:Key="AppBg" Color="{StaticResource AppBgColor}" />
+      <SolidColorBrush x:Key="Surface" Color="{StaticResource SurfaceColor}" />
+      <SolidColorBrush x:Key="SurfaceAlt" Color="{StaticResource SurfaceAltColor}" />
+      <SolidColorBrush x:Key="SurfaceSunken" Color="{StaticResource SurfaceSunkenColor}" />
+      <SolidColorBrush x:Key="Primary" Color="{StaticResource PrimaryColor}" />
+      <SolidColorBrush x:Key="PrimaryLight" Color="{StaticResource PrimaryLightColor}" />
+      <SolidColorBrush x:Key="Success" Color="{StaticResource SuccessColor}" />
+      <SolidColorBrush x:Key="Warning" Color="{StaticResource WarningColor}" />
+      <SolidColorBrush x:Key="Danger" Color="{StaticResource DangerColor}" />
+      <SolidColorBrush x:Key="TextPrimary" Color="{StaticResource TextPrimaryColor}" />
+      <SolidColorBrush x:Key="TextSecondary" Color="{StaticResource TextSecondaryColor}" />
+      <SolidColorBrush x:Key="TextTertiary" Color="{StaticResource TextTertiaryColor}" />
+      <SolidColorBrush x:Key="Line" Color="{StaticResource BorderColor}" />
+      <SolidColorBrush x:Key="LineStrong" Color="{StaticResource BorderStrongColor}" />
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://GeZi.Mobile/Styles.axaml" />
+  </Application.Styles>
+</Application>

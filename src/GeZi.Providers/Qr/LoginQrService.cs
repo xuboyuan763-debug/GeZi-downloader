@@ -1,4 +1,4 @@
-// GeZi —— 多网盘下载器 (Multi-cloud downloader)
+﻿// GeZi —— 多网盘下载器 (Multi-cloud downloader)
 // Copyright (C) 2026  Yi Yuan
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as published by
@@ -17,7 +17,6 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 using GeZi.Core.Support;
 using GeZi.Core.Api;
 using GeZi.Core.Models;
@@ -428,8 +427,16 @@ namespace GeZi.Providers.Qr
             }
         }
 
-        private static object Deserialize(string json)
-            => new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(json);
+        /// <summary>
+        /// JSON 解析统一走 Core 的 <c>JsonBridge</c>（Android 移植新增）。
+        /// <para>
+        /// 原来直接 new JavaScriptSerializer —— 那是 .NET Framework 的 System.Web.Extensions，
+        /// net8.0/Android 上根本不存在。JsonBridge 保证两边产物形状一致
+        /// （对象 = Dictionary&lt;string, object&gt;、数组 = object[]、整数 = long），
+        /// 所以下面 AsDict / AsLong 这些"宽容取值"逻辑一个字都不用改。
+        /// </para>
+        /// </summary>
+        private static object Deserialize(string json) => JsonBridge.Deserialize(json);
 
         private static Dictionary<string, object> AsDict(object o) => o as Dictionary<string, object>;
 

@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      共享的跨平台界面层（Android 移植新增，2026-12-21）。
+      为什么不直接把 UI 写进 net8.0-android 头工程：Android 目标需要 android 工作负载
+      才能编译，而界面/视图模型是**最需要反复编译验证**的部分。放成 net8.0 库后，
+      任何一台机器（含 CI 的 ubuntu runner）都能先把它编过，头工程只剩一层很薄的壳。
+    -->
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>GeZi.Mobile</RootNamespace>
+    <AssemblyName>GeZi.Mobile</AssemblyName>
+    <Product>鸽子下载</Product>
+    <AssemblyTitle>鸽子下载 · Android</AssemblyTitle>
+    <Version>2.4.5</Version>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+    <!-- 二维码渲染（扫码登录）：把 QrEncoder 的模块矩阵画成位图 -->
+    <PackageReference Include="SkiaSharp" Version="2.88.8" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GeZi.Core\GeZi.Core.csproj" />
+    <ProjectReference Include="..\GeZi.Providers\GeZi.Providers.csproj" />
+    <ProjectReference Include="..\GeZi.DownloadEngine\GeZi.DownloadEngine.csproj" />
+    <ProjectReference Include="..\GeZi.Application\GeZi.Application.csproj" />
+  </ItemGroup>
+
+</Project>

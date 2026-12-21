@@ -1,0 +1,98 @@
+// GeZi —— 多网盘下载器 (Multi-cloud downloader)
+// Copyright (C) 2026  Yi Yuan
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
+using GeZi.Mobile.ViewModels;
+
+namespace GeZi.Mobile.Views
+{
+    /// <summary>
+    /// 主壳（页签容器）。
+    /// <para>
+    /// 另外负责把**平台能力**注入视图模型：剪贴板读取、目录选择。
+    /// 这两个都得从 <see cref="TopLevel"/> 拿（Android 上等于当前的 Activity），
+    /// 所以只能在「已经挂到可视树」之后做，构造里拿不到。
+    /// </para>
+    /// </summary>
+    public partial class MainView : UserControl
+    {
+        private bool _wired;
+
+        public MainView()
+        {
+            InitializeComponent();
+        }
+
+        private void InitializeComponent()
+        {
+            AvaloniaXamlLoader.Load(this);
+        }
+
+        protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+
+            // 只注入一次：切页签不会重建可视树，但重复挂树（比如窗口重建）会。
+            if (_wired)
+                return;
+
+            var shell = DataContext as ShellViewModel;
+            var top = TopLevel.GetTopLevel(this);
+            if (shell == null || top == null)
+                return;
+
+            _wired = true;
+
+            shell.Parse.ClipboardReader = () => ReadClipboardAsync(top);
+            shell.Accounts.ClipboardReader = () => ReadClipboardAsync(top);
+            shell.SettingsVm.DirectoryPicker = () => PickFolderAsync(top);
+        }
+
+        private static async Task<string> ReadClipboardAsync(TopLevel top)
+        {
+            try
+            {
+                var clipboard = top.Clipboard;
+                if (clipboard == null)
+                    return null;
+                return await clipboard.GetTextAsync().ConfigureAwait(true);
+            }
+            catch
+            {
+                // Android 10+ 后台读剪贴板会被系统拒绝 —— 当作「没取到」，由界面提示用户。
+                return null;
+            }
+        }
+
+        private static async Task<string> PickFolderAsync(TopLevel top)
+        {
+            try
+            {
+                var provider = top.StorageProvider;
+                if (provider == null || !provider.CanPickFolder)
+                    return null;
+
+                var folders = await provider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                {
+                    Title = "选择下载目录",
+                    AllowMultiple = false,
+                }).ConfigureAwait(true);
+
+                if (folders == null || folders.Count == 0)
+                    return null;
+
+                return folders[0].TryGetLocalPath();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
+}

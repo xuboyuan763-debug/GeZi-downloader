@@ -11,6 +11,9 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/agpl-3.0>.
 
+// Android 移植：这份是 Windows 专用的 OpenSSL 3.5.7 P/Invoke 通道，只在 net48 下编译。
+// net8.0（Android）用 Support/OpenSslTls.Net.cs 里的托管实现顶替同一个公开契约。
+#if NETFRAMEWORK
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -1228,3 +1231,5 @@ namespace GeZi.Core.Support
         }
     }
 }
+
+#endif

@@ -1,4 +1,4 @@
-// GeZi —— 多网盘下载器 (Multi-cloud downloader)
+﻿// GeZi —— 多网盘下载器 (Multi-cloud downloader)
 // Copyright (C) 2026  Yi Yuan
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as published by
@@ -13,12 +13,14 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Drawing.Imaging;
 using System.IO;
 using ZXing;
 using ZXing.Common;
+#if NETFRAMEWORK
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+#endif
 using GeZi.Core.Api;
 using GeZi.Core.Models;
 using GeZi.Core.Support;
@@ -31,6 +33,14 @@ namespace GeZi.Providers.Qr
     /// 而解码反着来：要先在杂乱图像里找出定位图形、做透视校正、按模块采样，
     /// 最后跑 Reed-Solomon 纠错 —— 现实中的截图/照片还带缩放、JPEG 噪点、背景干扰。
     /// 这部分用成熟库远比自写可靠。
+    /// <para>
+    /// Android 移植（2026-12-21）：本文件里的 GDI+ 部分（<c>System.Drawing.Bitmap</c> 及其
+    /// 缩放/灰度/二值化/裁剪）整块收进 <c>#if NETFRAMEWORK</c>，只在 net48 编译。
+    /// net8.0/Android 没有 GDI+（System.Drawing.Common 自 6.0 起只支持 Windows），
+    /// 等价实现在 <c>QrDecoder.Net.cs</c>：用 SkiaSharp 读图取灰度，再做同一套六轮尝试，
+    /// 交给 ZXing 的 <c>RGBLuminanceSource(..., Gray8) + BarcodeReaderGeneric</c> 解码。
+    /// 两个目标的公开结果类型 <see cref="Result"/> 与字段语义完全一致。
+    /// </para>
     /// 现实图片千奇百怪，单次尝试失败率偏高，所以这里做**多轮渐进尝试**：
     ///   1) 原图直解（清晰截图命中率最高，也最快）
     ///   2) 放大（小图/被缩小的图，模块太小会丢）
@@ -40,7 +50,7 @@ namespace GeZi.Providers.Qr
     ///   6) 中央裁剪重试（二维码只占图片一小块时，裁掉无关区域减少干扰）
     /// 任一命中即返回，避免无谓开销。
     /// </summary>
-    public static class QrDecoder
+    public static partial class QrDecoder
     {
         /// <summary>解码结果。</summary>
         public sealed class Result
@@ -77,8 +87,10 @@ namespace GeZi.Providers.Qr
         /// <summary>按最大边限制的尺寸（超大图缩到这个量级再解）。</summary>
         private const int MaxSide = 4000;
 
+#if NETFRAMEWORK
         /// <summary>
         /// 从图片文件解码。支持 png / jpg / bmp / gif 等 GDI+ 能读的格式。
+        /// （net8.0 的同名实现在 QrDecoder.Net.cs，用 SkiaSharp 解码同样的格式。）
         /// </summary>
         public static Result DecodeFile(string path)
         {
@@ -198,7 +210,7 @@ namespace GeZi.Providers.Qr
             }
         }
 
-        // ---------------- 内部实现 ----------------
+        // ---------------- 内部实现（仅 net48：GDI+ 位图变换） ----------------
 
         /// <summary>单次解码尝试；失败返回 null（不抛异常，避免噪声图打断整条链）。</summary>
         private static Result TryDecode(Bitmap bmp, string attempt)
@@ -387,6 +399,8 @@ namespace GeZi.Providers.Qr
             return dst;
         }
 
+#endif   // NETFRAMEWORK（GDI+ 位图部分结束；下面 OtsuThreshold / Fail 两个目标共用）
+
         private static int OtsuThreshold(int[] hist, int total)
         {
             double sum = 0;
@@ -410,6 +424,7 @@ namespace GeZi.Providers.Qr
             return best;
         }
 
+#if NETFRAMEWORK
         /// <summary>RGB 反转（处理"反色二维码"）。</summary>
         private static Bitmap Invert(Bitmap src)
         {
@@ -452,6 +467,8 @@ namespace GeZi.Providers.Qr
             }
             return dst;
         }
+
+#endif   // NETFRAMEWORK（Invert / CenterCrop）
 
         private static Result Fail(string msg)
         {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.Numerics;
 using System.Security.Cryptography;
@@ -40,8 +40,16 @@ namespace GeZi.Providers.Aliyun
     /// 从私钥推导公钥点、以及紧凑签名要求的 recovery id。
     /// 这样不必手写曲线运算，正确性由系统密码库保证。
     /// </para>
+    /// <para>
+    /// Android 移植（2026-12-21）：<see cref="ECDsaCng"/> 是 Windows CNG 专属，
+    /// 而 net8.0/Android 上的 <c>System.Security.Cryptography.ECDsa</c> 对 secp256k1 支持不可靠
+    /// （OpenSSL 后端在部分 Android 版本上直接拒绝这条曲线的密钥导入）。
+    /// 所以 net8.0 分支改为**纯托管**实现：复用本文件已有的 P/N/Gx/Gy 常量与点运算，
+    /// 手写 r = (k·G).x mod n、s = k⁻¹(z + r·d) mod n，见 AliyunSignature.Net.cs。
+    /// 输出格式、low-s 归一化、recovery id 推导与 net48 完全一致。
+    /// </para>
     /// </summary>
-    public static class AliyunSignature
+    public static partial class AliyunSignature
     {
         /// <summary>阿里网页版前端固定的 appId（签名摘要前缀）。</summary>
         public const string AppId = "5dde4e1bdf9e4966b387ba58f4b3fdc3";
@@ -65,10 +73,13 @@ namespace GeZi.Providers.Aliyun
         /// <summary>n/2，用于把 s 规范化到 low-s。</summary>
         private static readonly BigInteger HalfN = N >> 1;
 
+#if NETFRAMEWORK
+        /// <summary>secp256k1 曲线：CNG 的 friendly name，只有 Windows 认。</summary>
         private static ECCurve Curve
         {
             get { return ECCurve.CreateFromFriendlyName("secp256k1"); }
         }
+#endif
 
         /// <summary>
         /// 生成一个新的 64 位十六进制私钥（范围 1 ≤ d &lt; n）。
@@ -125,26 +136,17 @@ namespace GeZi.Providers.Aliyun
 
             byte[] digest = Digest(deviceId, userId, nonce);
 
-            byte[] raw;
-            using (var ecdsa = ECDsaCng.Create())
-            {
-                ecdsa.ImportParameters(new ECParameters
-                {
-                    Curve = Curve,
-                    D = ToBigEndian(d, 32),
-                    Q = new ECPoint
-                    {
-                        X = ToBigEndian(pub.X, 32),
-                        Y = ToBigEndian(pub.Y, 32),
-                    },
-                });
-                // ⚠️ 必须用 SignHash 而不是 SignData(digest, SHA256)：
-                //    digest 已经是 sha256(appId:deviceId:userId:nonce) 的结果，
-                //    SignData 会再哈希一次，而 recovery id 是按 e = digest 推的 ——
-                //    两者不一致时签名本身「合法」但 recovery 恢复出错误的公钥，
-                //    服务端只会回一句 InvalidDeviceSession。本轮的 SelfCheck 正是靠这条抓出来的。
-                raw = ecdsa.SignHash(digest);
-            }
+            // ⚠️ 必须签**摘要本身**而不是再哈希一次：
+            //    digest 已经是 sha256(appId:deviceId:userId:nonce) 的结果，
+            //    若再哈希一遍，recovery id 是按 e = digest 推的 ——
+            //    两者不一致时签名本身「合法」但 recovery 恢复出错误的公钥，
+            //    服务端只会回一句 InvalidDeviceSession。本轮的 SelfCheck 正是靠这条抓出来的。
+#if NETFRAMEWORK
+            byte[] raw = SignHashCng(d, pub, digest);
+#else
+            // Android / net8.0：CNG 不存在，且框架自带的 ECDsa 对 secp256k1 不可靠 → 纯托管。
+            byte[] raw = SignHashManaged(d, digest);
+#endif
 
             if (raw == null || raw.Length != 64)
                 throw new InvalidOperationException("阿里设备签名长度异常："
@@ -205,6 +207,10 @@ namespace GeZi.Providers.Aliyun
                     sigBytes[32 + i] = Convert.ToByte(result.Signature.Substring(64 + i * 2, 2), 16);
                 }
 
+                BigInteger rr = ToBigInteger(sigBytes, 0, 32);
+                BigInteger ss = ToBigInteger(sigBytes, 32, 32);
+
+#if NETFRAMEWORK
                 using (var ecdsa = ECDsaCng.Create())
                 {
                     ecdsa.ImportParameters(new ECParameters
@@ -222,9 +228,15 @@ namespace GeZi.Providers.Aliyun
                         return false;
                     }
                 }
-
-                BigInteger rr = ToBigInteger(sigBytes, 0, 32);
-                BigInteger ss = ToBigInteger(sigBytes, 32, 32);
+#else
+                // net8.0：用同一套点运算做标准 ECDSA 验签（w=s⁻¹, u1=e·w, u2=r·w, 判 R.x ≡ r）。
+                if (!VerifyHashManaged(HexToBytes(pubHex.Substring(2, 64)),
+                        HexToBytes(pubHex.Substring(66, 64)), digest, rr, ss))
+                {
+                    detail = "公钥验签失败";
+                    return false;
+                }
+#endif
                 int recovery = Convert.ToInt32(result.Signature.Substring(128, 2), 16);
                 Point recovered = RecoverPublicKey(rr, ss, recovery, digest);
                 string recoveredHex = "04" + Hex(recovered.X, 32) + Hex(recovered.Y, 32);
@@ -293,6 +305,30 @@ namespace GeZi.Providers.Aliyun
             using (var sha = SHA256.Create())
                 return sha.ComputeHash(Encoding.UTF8.GetBytes(message));
         }
+
+#if NETFRAMEWORK
+        /// <summary>
+        /// net48：把**摘要**交给 Windows CNG 做 secp256k1 ECDSA，返回 r‖s（各 32 字节大端）。
+        /// Android 端没有 CNG，对应实现在 AliyunSignature.Net.cs 的 <c>SignHashManaged</c>。
+        /// </summary>
+        private static byte[] SignHashCng(BigInteger d, Point pub, byte[] digest)
+        {
+            using (var ecdsa = ECDsaCng.Create())
+            {
+                ecdsa.ImportParameters(new ECParameters
+                {
+                    Curve = Curve,
+                    D = ToBigEndian(d, 32),
+                    Q = new ECPoint
+                    {
+                        X = ToBigEndian(pub.X, 32),
+                        Y = ToBigEndian(pub.Y, 32),
+                    },
+                });
+                return ecdsa.SignHash(digest);
+            }
+        }
+#endif
 
         /// <summary>
         /// 计算 recovery id：R = u1·G + u2·Q，取 R.y 的奇偶位，

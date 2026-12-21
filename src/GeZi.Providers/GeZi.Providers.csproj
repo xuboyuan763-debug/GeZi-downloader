@@ -1,7 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net48</TargetFramework>
+    <!--
+      Android 移植（2026-12-21）：新增 net8.0 目标。
+      net48 = Windows 桌面端（WPF）继续使用的目标；net8.0 = Android 端与跨平台自检。
+      两份共用同一套源码，平台差异全部收在条件编译 + 条件引用里：
+        · JSON     → GeZi.Core.Api.JsonBridge（net48 JavaScriptSerializer / net8 System.Text.Json）
+        · 二维码   → net48 GDI+ + lib/ZXing/zxing.dll；net8 SkiaSharp + ZXing.Net 包
+        · secp256k1 → net48 ECDsaCng；net8 纯托管 BigInteger 实现
+    -->
+    <TargetFrameworks>net48;net8.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AssemblyName>GeZi.Providers</AssemblyName>
@@ -9,9 +17,10 @@
     <Product>鸽子下载</Product>
     <AssemblyTitle>鸽子下载</AssemblyTitle>
     <Version>2.4.5</Version>
-    <!-- 与主程序一致：统一 x64（混用位数会 0x8007000B）。 -->
-    <PlatformTarget>x64</PlatformTarget>
-    <Prefer32Bit>false</Prefer32Bit>
+    <!-- 与主程序一致：统一 x64（混用位数会 0x8007000B）。
+         net8.0 目标不设位数（Android 只有 arm64/arm 两种，由运行时决定）。 -->
+    <PlatformTarget Condition="'$(TargetFramework)' == 'net48'">x64</PlatformTarget>
+    <Prefer32Bit Condition="'$(TargetFramework)' == 'net48'">false</Prefer32Bit>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
   </PropertyGroup>
@@ -28,9 +37,12 @@
     </AssemblyAttribute>
   </ItemGroup>
 
-  <ItemGroup>
+  <!-- ================= net48（Windows 桌面端）=================
+       这些程序集只在 .NET Framework 里需要显式引用；net8.0 全部在框架内
+       （System.Net.Http / System.Numerics / System.Security.Cryptography 都是共享框架的一部分）。 -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <Reference Include="System.Net.Http" />
-    <!-- JSON：与 Core 一致用框架自带 JavaScriptSerializer -->
+    <!-- JSON：net48 分支由 Core 的 JsonBridge 使用 JavaScriptSerializer（不进本项目的源码） -->
     <Reference Include="System.Web.Extensions" />
     <!-- 阿里云盘设备签名（secp256k1）的模运算 -->
     <Reference Include="System.Numerics" />
@@ -38,12 +50,43 @@
     <Reference Include="System.Security" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- ★ 二维码解码：ZXing.Net（Apache-2.0）。只有 QrDecoder 用它，所以跟着本项目的 Qr 目录走。 -->
+  <!-- ================= net48：二维码解码用仓库内固化的 zxing.dll =================
+       ★ 只有 QrDecoder 用它，所以跟着本项目的 Qr 目录走。
+       net8.0 用 NuGet 上的 ZXing.Net（同一个库的跨平台构建），见下面的 PackageReference。 -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <Reference Include="ZXing">
       <HintPath>lib\ZXing\zxing.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>
+
+  <!-- ================= net8.0（Android 端）================= -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <!-- 二维码解码：与 lib/ZXing/zxing.dll 同源（Apache-2.0），只是换成可跨平台运行的构建。
+         0.16.11 是 0.16.x 最后一个版本，API（BarcodeReaderGeneric / RGBLuminanceSource）与
+         net48 那份 dll 一致，所以两个目标共用同一份解码代码形状。 -->
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+    <!-- 图片解码/缩放：net8 没有 GDI+（System.Drawing.Common 自 7.0 起只支持 Windows），
+         用 SkiaSharp 读 png/jpg/bmp/gif 并做灰度/缩放/裁剪。
+         ⚠️ 这里只引托管 API：Android 上还需要原生 libSkiaSharp.so，
+            由 Android 宿主项目（App 工程）引入 SkiaSharp.NativeAssets.Android 提供；
+            缺了它会在解码第一张图时抛 DllNotFoundException（上层看到「图片读取失败」）。 -->
+    <PackageReference Include="SkiaSharp" Version="2.88.8" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <!--
+      net8.0（Android）目标要关掉三类「过时 API」警告：
+        · SYSLIB0014 —— WebRequest / HttpWebRequest / ServicePoint 被标记过时。
+          引擎的 h1 分片通道与连接预算就是建在这套 API 上的（net48 下也在用），
+          在 .NET 8 里它们仍然完整可用（只是不再演进）。换 HttpClient 是另一场重构，
+          不属于这次移植的范围。
+        · SYSLIB0021 —— SHA256CryptoServiceProvider 这类派生加密类型过时；
+          net8 上仍可用，且桌面端与 Android 端必须产出同一份哈希结果，不能换实现。
+        · CS1998 —— 「async 方法里没有 await」，是 Release 下历史遗留的一处写法。
+      这些警告在 net48 下不会出现（那边的 BCL 没打这些标记），所以只在 net8.0 关。
+    -->
+    <NoWarn>$(NoWarn);SYSLIB0014;SYSLIB0021;CS1998</NoWarn>
+  </PropertyGroup>
 
 </Project>

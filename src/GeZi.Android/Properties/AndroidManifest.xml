@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          package="cn.gezi.downloader"
+          android:versionCode="245"
+          android:versionName="2.4.5">
+
+  <!-- 下载器要联网；判断「是不是在移动网络」用来提示限速 -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+  <!-- Android 10 及以下写公共下载目录需要它；11+ 由「所有文件访问」或 SAF 目录选择代替 -->
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+                   android:maxSdkVersion="28" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+                   android:maxSdkVersion="32" />
+
+  <!-- 下载完成后提示（Android 13+ 需要运行时授权，没授权就只是不弹通知，不影响下载） -->
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+  <application android:label="鸽子下载"
+               android:icon="@drawable/icon"
+               android:allowBackup="false"
+               android:largeHeap="true"
+               android:usesCleartextTraffic="true"
+               android:hardwareAccelerated="true">
+    <!--
+      allowBackup=false：账号档案（含加密后的 Cookie）不进云备份 ——
+      密钥文件在应用私有目录，备份出去的密文本机以外也解不开，但没必要把它带走。
+      largeHeap=true：多连接分片下载的缓冲 + 图片解码在 4GB 内存的手机上会撞默认堆上限。
+    -->
+  </application>
+</manifest>

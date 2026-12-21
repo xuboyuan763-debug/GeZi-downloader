@@ -1,4 +1,4 @@
-// GeZi —— 多网盘下载器 (Multi-cloud downloader)
+﻿// GeZi —— 多网盘下载器 (Multi-cloud downloader)
 // Copyright (C) 2026  Yi Yuan
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU Affero General Public License as published by
@@ -19,7 +19,6 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 using GeZi.Core.Models;
 using GeZi.Core.Support;
 using GeZi.Core.Api;
@@ -32,7 +31,7 @@ namespace GeZi.Providers.Quark
     /// 夸克网页端公开接口客户端，等价于原 Python 核心里 QuarkClient 类的移植。
     /// Cookie 手动维护（与 Python 一样整串下发、按 Set-Cookie 增量合并），
     /// 不依赖 CookieContainer 的域名匹配，避免跨域 Cookie 丢失。
-    /// JSON 用框架自带的 JavaScriptSerializer（零外部依赖，可离线编译）。
+    /// JSON 走 GeZi.Core.Api.JsonBridge（net48 = JavaScriptSerializer，net8.0 = System.Text.Json）。
     /// </summary>
     public partial class QuarkClient : IDisposable
     {
@@ -1384,11 +1383,19 @@ namespace GeZi.Providers.Quark
             };
         }
 
-        private static object Deserialize(string json)
-            => new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(json);
+        /// <summary>
+        /// JSON 解析/序列化统一走 Core 的 <c>JsonBridge</c>（Android 移植新增）。
+        /// <para>
+        /// 原来直接 new JavaScriptSerializer —— 属于 .NET Framework 的 System.Web.Extensions，
+        /// net8.0/Android 上没有这个程序集。JsonBridge 在 net48 上仍然用同一个
+        /// JavaScriptSerializer、在 net8.0 上用 System.Text.Json，
+        /// 产物形状（Dictionary&lt;string, object&gt; / object[] / long）完全一致，
+        /// 因此 AsDict / AsArray / AsLong 这些取值逻辑与 net48 行为一致。
+        /// </para>
+        /// </summary>
+        private static object Deserialize(string json) => JsonBridge.Deserialize(json);
 
-        private static string Serialize(object o)
-            => new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(o);
+        private static string Serialize(object o) => JsonBridge.Serialize(o);
 
         private static Dictionary<string, object> AsDict(object o)
             => o as Dictionary<string, object>;

@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GeZi.Mobile.ViewModels"
+             xmlns:v="clr-namespace:GeZi.Mobile.Views"
+             x:Class="GeZi.Mobile.Views.MainView"
+             x:Name="Root">
+  <!--
+    主壳：顶栏（品牌 + 灵岛提示）+ 内容区 + 底部页签。
+    对应桌面端 MainWindow.xaml 的「标题栏 / 主区 / 侧栏导航」三段式，按手机竖屏重排。
+  -->
+  <Grid RowDefinitions="Auto,*,Auto" Background="{StaticResource AppBg}">
+
+    <!-- ================= 顶栏 ================= -->
+    <Border Grid.Row="0" Background="{StaticResource Surface}" Padding="16,12">
+      <StackPanel Spacing="2">
+        <TextBlock Text="鸽子下载" Classes="h2" />
+        <TextBlock Text="夸克 · UC · 阿里云盘 · 迅雷云盘" Classes="tiny" />
+      </StackPanel>
+    </Border>
+
+    <!-- ================= 灵岛提示（浮在内容之上） ================= -->
+    <Border Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Center"
+            Margin="0,58,0,0" Padding="14,8" CornerRadius="16"
+            Background="{StaticResource PrimaryLight}" BorderBrush="{StaticResource Primary}"
+            BorderThickness="1" IsVisible="{Binding ToastVisible}">
+      <TextBlock Text="{Binding Toast}" Classes="sub" Foreground="{StaticResource TextPrimary}" />
+    </Border>
+
+    <!-- ================= 内容 ================= -->
+    <Grid Grid.Row="1">
+
+      <!-- 解析页 -->
+      <v:ParseView DataContext="{Binding Parse}" IsVisible="{Binding #Root.DataContext.IsParse}" />
+
+      <!-- 任务页 -->
+      <v:TasksView DataContext="{Binding}" IsVisible="{Binding #Root.DataContext.IsTasks}" />
+
+      <!-- 账号页 -->
+      <v:AccountsView DataContext="{Binding Accounts}" IsVisible="{Binding #Root.DataContext.IsAccounts}" />
+
+      <!-- 设置页 -->
+      <v:SettingsView DataContext="{Binding SettingsVm}" IsVisible="{Binding #Root.DataContext.IsSettings}" />
+
+      <!-- 日志页 -->
+      <v:LogsView DataContext="{Binding}" IsVisible="{Binding #Root.DataContext.IsLogs}" />
+    </Grid>
+
+    <!-- ================= 底部页签 ================= -->
+    <Border Grid.Row="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+            BorderThickness="0,1,0,0" Padding="6,6">
+      <Grid ColumnDefinitions="*,*,*,*,*">
+        <Button Grid.Column="0" Content="解析" Classes="ghost" Command="{Binding Tab0}" />
+        <Button Grid.Column="1" Content="任务" Classes="ghost" Command="{Binding Tab1}" />
+        <Button Grid.Column="2" Content="账号" Classes="ghost" Command="{Binding Tab2}" />
+        <Button Grid.Column="3" Content="设置" Classes="ghost" Command="{Binding Tab3}" />
+        <Button Grid.Column="4" Content="日志" Classes="ghost" Command="{Binding Tab4}" />
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

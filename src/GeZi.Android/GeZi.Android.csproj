@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      Android 头工程（2026-12-21 移植新增）。
+      这里是**唯一**需要 android 工作负载才能编译的工程；界面与全部业务逻辑都在
+      ../GeZi.Mobile（net8.0）里，所以 CI 上先编 Mobile 就能拦掉 95% 的错误，
+      这一层只剩下「Activity + 清单 + 权限 + 路径」。
+    -->
+    <TargetFramework>net8.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>GeZi.Android</RootNamespace>
+    <AssemblyName>GeZi.Android</AssemblyName>
+    <Product>鸽子下载</Product>
+    <AssemblyTitle>鸽子下载</AssemblyTitle>
+    <Version>2.4.5</Version>
+
+    <ApplicationId>cn.gezi.downloader</ApplicationId>
+    <ApplicationVersion>245</ApplicationVersion>
+    <ApplicationDisplayVersion>2.4.5</ApplicationDisplayVersion>
+
+    <!-- 产出 APK（不是 AAB）：本项目的分发方式是「直接装」，不是上架商店。 -->
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+
+    <!-- 打包时要把 .NET 运行时一起塞进去，手机上没有 .NET。 -->
+    <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>
+    <PublishTrimmed>false</PublishTrimmed>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" Version="11.2.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GeZi.Mobile\GeZi.Mobile.csproj" />
+  </ItemGroup>
+
+</Project>

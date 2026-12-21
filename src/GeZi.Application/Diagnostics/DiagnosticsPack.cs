@@ -1,4 +1,4 @@
-// GeZi —— 多网盘下载器 (Multi-cloud downloader)
+﻿// GeZi —— 多网盘下载器 (Multi-cloud downloader)
 // Copyright (C) 2026  Yi Yuan
 //
 // This program is free software: you can redistribute it and/or modify
@@ -356,8 +356,20 @@ namespace GeZi.Services
             catch { return "(不可用)"; }
         }
 
+        /// <summary>
+        /// 长路径是否已启用（只对 Windows 有意义）。
+        /// <para>
+        /// Android 降级说明：net8.0 里 <see cref="Microsoft.Win32.Registry"/> 类型仍然存在（能编译），
+        /// 但非 Windows 平台一调用就抛 <c>PlatformNotSupportedException</c>。
+        /// 这段代码**本来就有 catch**，所以 Android 上恒返回 false ——
+        /// 上层（诊断包的 summary）会看到「长路径未启用」，这在 Android 上属于无意义的条目，
+        /// 但不会让诊断包生成失败，也不需要改调用方。
+        /// </para>
+        /// </summary>
         private static bool IsLongPathEnabled()
         {
+            // CA1416 是按「可能跑在非 Windows」报的守卫提示；上面的降级说明就是这里刻意接受的行为。
+#pragma warning disable CA1416
             try
             {
                 object v = Registry.GetValue(
@@ -369,6 +381,7 @@ namespace GeZi.Services
             {
                 return false;
             }
+#pragma warning restore CA1416
         }
     }
 }

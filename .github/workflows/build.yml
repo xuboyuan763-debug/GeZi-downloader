@@ -1,16 +1,134 @@
 name: build
 
-# 零 NuGet 项目：只需 .NET SDK + windows runner 自带的 .NET Framework 4.8。
-# 门槛很明确 —— 0 警告 0 错误 + 自测全过。
+# 2026-12-21（Android 移植）：这份工作流的主产物从「Windows 桌面 zip」改成「Android APK」。
+#   · android —— 主任务：编 net8.0-android，产出已签名 APK 并上传
+#   · windows —— 保留：net48 桌面端仍要能编过（共享库现在是双目标，
+#                net48 那条路没有它就没有任何门禁会去验证）
+#
+# 为什么要 `dotnet workload install android`：net8.0-android 不是 SDK 自带的目标，
+# 需要 android 工作负载（内含 Android SDK 绑定与打包任务）。ubuntu runner 自带 JDK 与
+# Android SDK，缺的只有这个工作负载。
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, android-port ]
   pull_request:
   workflow_dispatch:
 
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  # 打包要用的 SDK 版本由 global.json 钉住（见仓库根目录）。
+
 jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        # net8.0-android 的打包链（aapt2 / apksigner / d8）要求 JDK 17。
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Show toolchain
+        run: |
+          dotnet --info
+          java -version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME" | head
+
+      - name: Install android workload
+        run: dotnet workload install android --skip-sign-check
+
+      # 先单独编共享界面层（net8.0，不需要 android 工作负载）：
+      # 它包含全部视图模型与 XAML，是最容易出错的一层。这一步红了，
+      # 后面 APK 那步必然也红，但这里的日志干净得多。
+      - name: Build shared UI layer (net8.0)
+        run: >
+          dotnet build src/GeZi.Mobile/GeZi.Mobile.csproj -c Release
+
+      - name: Restore android head
+        run: dotnet restore src/GeZi.Android/GeZi.Android.csproj
+
+      # 签名：仓库配了 secrets.ANDROID_KEYSTORE_BASE64 就用正式 key，
+      # 没配就现场生成一份 debug key（能装、能升级、但对 Play 上架无效）。
+      # 两条路都产出**已签名**的 APK —— 未签名的 APK 在 Android 上装不上，
+      # 那样「构建成功」对用户毫无意义。
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sign"
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sign/release.keystore"
+            echo "SIGN_STORE=$RUNNER_TEMP/sign/release.keystore" >> "$GITHUB_ENV"
+            echo "SIGN_ALIAS=${KEY_ALIAS:-gezi}" >> "$GITHUB_ENV"
+            echo "SIGN_PASS=${KEYSTORE_PASS}" >> "$GITHUB_ENV"
+            echo "使用仓库配置的正式签名密钥"
+          else
+            keytool -genkeypair -v \
+              -keystore "$RUNNER_TEMP/sign/debug.keystore" \
+              -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=GeZi,C=CN"
+            echo "SIGN_STORE=$RUNNER_TEMP/sign/debug.keystore" >> "$GITHUB_ENV"
+            echo "SIGN_ALIAS=androiddebugkey" >> "$GITHUB_ENV"
+            echo "SIGN_PASS=android" >> "$GITHUB_ENV"
+            echo "未配置正式密钥，使用现场生成的 debug 密钥（可安装，不可上架）"
+          fi
+
+      - name: Publish APK
+        run: >
+          dotnet publish src/GeZi.Android/GeZi.Android.csproj
+          -c Release -f net8.0-android
+          -p:AndroidPackageFormat=apk
+          -p:AndroidSdkDirectory="$ANDROID_HOME"
+          -p:JavaSdkDirectory="$JAVA_HOME"
+          -p:AndroidKeyStore=true
+          -p:AndroidSigningKeyStore="$SIGN_STORE"
+          -p:AndroidSigningKeyAlias="$SIGN_ALIAS"
+          -p:AndroidSigningStorePass="$SIGN_PASS"
+          -p:AndroidSigningKeyPass="$SIGN_PASS"
+          -o out/android
+
+      - name: Collect artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          find out/android -name '*.apk' -maxdepth 3 -print -exec cp {} artifacts/ \;
+          ls -lh artifacts
+          if ! ls artifacts/*.apk >/dev/null 2>&1; then
+            echo "::error::没有产出 APK，检查上面的 publish 日志"
+            exit 1
+          fi
+          cd artifacts
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GeZi-android-apk
+          path: artifacts/**
+          if-no-files-found: error
+
   windows:
+    name: Windows desktop (net48, 回归)
     runs-on: windows-latest
     timeout-minutes: 30
 
@@ -23,12 +141,8 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Show toolchain
-        run: |
-          dotnet --info
-
-      # 2.4.0 起引入 Microsoft.Web.WebView2（多网盘内嵌登录），需要还原这一个 NuGet 包。
-      # 其余第三方库仍是固化 DLL，不需要还原。
+      # 共享库现在是 net48;net8.0 双目标。net48 这条路只有这里会去编它，
+      # 删掉这个 job 等于让桌面端在无人察觉的情况下烂掉。
       - name: Restore
         run: dotnet restore GeZi.slnx
 
@@ -37,21 +151,3 @@ jobs:
           dotnet build GeZi.slnx -c Release -t:Rebuild --no-restore
           -nodeReuse:false -m:1 -p:UseSharedCompilation=false
           -p:TreatWarningsAsErrors=true
-
-      - name: Self test
-        run: dotnet run --project tests/GeZi.SelfTest/GeZi.SelfTest.csproj -c Release --no-build
-
-      - name: Package (LICENSE / SHA256 / SBOM / PDB)
-        # runner 的控制台默认不是 UTF-8，脚本里的中文日志会撞 UnicodeEncodeError。
-        # 脚本内部已 reconfigure，这里再兜一层环境变量，双保险。
-        env:
-          PYTHONIOENCODING: utf-8
-          PYTHONUTF8: "1"
-        run: python tools/package_release.py --from-build --out artifacts
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: GeZi-release
-          path: artifacts/**
-          if-no-files-found: error

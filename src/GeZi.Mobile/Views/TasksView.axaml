@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GeZi.Mobile.Views.TasksView">
+  <!--
+    任务页：下载队列。
+    对应桌面端「下载任务」列表（MainWindow.Tasks.cs，3048 行）。
+    桌面端的「边下边播 / 打开文件夹 / 复制直链 / 优先级窗口」在手机上按不可用或改由系统接管，
+    这里只留真实可用的四个动作：暂停 / 继续 / 取消 / 清理。
+  -->
+  <Grid RowDefinitions="Auto,*,Auto" Margin="14">
+
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+      <StackPanel Grid.Column="0">
+        <TextBlock Text="{Binding TaskCountText}" Classes="h2" />
+        <TextBlock Text="{Binding RunningCountText}" Classes="tiny" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <Button Content="全部取消" Classes="ghost" Click="OnCancelAll" />
+        <Button Content="清理" Classes="ghost" Click="OnClear" />
+      </StackPanel>
+    </Grid>
+
+    <Border Grid.Row="1" Classes="card" Padding="0" Margin="0,10,0,0">
+      <ListBox ItemsSource="{Binding Center.Tasks}" Background="Transparent">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <StackPanel Spacing="6" Margin="12,10">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding StateText}" Classes="tiny" Margin="8,0,0,0" />
+              </Grid>
+              <ProgressBar Value="{Binding Percent}" Maximum="100" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Grid.Column="0" Text="{Binding DoneText}" Classes="tiny" />
+                <TextBlock Grid.Column="1" Text="{Binding SpeedText}" Classes="tiny" />
+              </Grid>
+              <TextBlock Text="{Binding Message}" Classes="tiny" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="暂停" Classes="ghost" IsVisible="{Binding CanPause}" Click="OnPause" />
+                <Button Content="继续" Classes="ghost" IsVisible="{Binding CanResume}" Click="OnResume" />
+                <Button Content="取消" Classes="danger" IsVisible="{Binding CanCancel}" Click="OnCancel" />
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <TextBlock Grid.Row="2" Classes="tiny" TextWrapping="Wrap" Margin="2,10,2,0"
+               Text="提示：切到后台后系统可能冻结进程，下载会在回到前台后继续（断点续传不会丢进度）。" />
+  </Grid>
+</UserControl>
