@@ -104,6 +104,7 @@ namespace GeZi.Mobile.ViewModels
         private PanShareRef _share;
         private string _fid = "0";
         private readonly Stack<KeyValuePair<string, string>> _stack = new Stack<KeyValuePair<string, string>>();
+        private bool _isTablet;
 
         public ParseViewModel(PanSession session, AccountVault vault, DownloadCenter center,
             LogHub log, Action<string> toast)
@@ -123,6 +124,13 @@ namespace GeZi.Mobile.ViewModels
         }
 
         public ObservableCollection<ShareRow> Items { get; private set; }
+
+        /// <summary>平板布局开关（由主壳按可用宽度推送，页面自己不去量尺寸）。</summary>
+        public bool IsTablet
+        {
+            get { return _isTablet; }
+            set { Set(ref _isTablet, value); }
+        }
 
         public AsyncCommand ParseCommand { get; private set; }
         public AsyncCommand DownloadCommand { get; private set; }
@@ -439,6 +447,7 @@ namespace GeZi.Mobile.ViewModels
         private readonly AccountVault _vault;
         private readonly LogHub _log;
         private string _status = "";
+        private int _columns = 1;
 
         public AccountsViewModel(PanSession session, AccountVault vault, LogHub log)
         {
@@ -450,6 +459,13 @@ namespace GeZi.Mobile.ViewModels
         }
 
         public ObservableCollection<PanAccountRow> Rows { get; private set; }
+
+        /// <summary>卡片列数：手机 1 列、平板 2 列（由主壳按可用宽度推送）。</summary>
+        public int Columns
+        {
+            get { return _columns; }
+            set { Set(ref _columns, Math.Max(1, value)); }
+        }
 
         /// <summary>剪贴板读取（异步，理由同 <see cref="ParseViewModel.ClipboardReader"/>）。</summary>
         public Func<System.Threading.Tasks.Task<string>> ClipboardReader { get; set; }
@@ -625,6 +641,7 @@ namespace GeZi.Mobile.ViewModels
         private readonly MobilePaths _paths;
         private readonly LogHub _log;
         private string _status = "";
+        private int _columns = 1;
 
         public SettingsViewModel(MobileSettings settings, MobilePaths paths, LogHub log)
         {
@@ -635,6 +652,13 @@ namespace GeZi.Mobile.ViewModels
         }
 
         public RelayCommand SaveCommand { get; private set; }
+
+        /// <summary>分组列数：手机 1 列、平板 2 列。</summary>
+        public int Columns
+        {
+            get { return _columns; }
+            set { Set(ref _columns, Math.Max(1, value)); }
+        }
 
         public IReadOnlyList<string> TierOptions { get; } = new[] { "标准（32 分片）", "输出（64 分片）", "超载（128 分片）" };
         public IReadOnlyList<string> SpeedOptions { get; } = new[] { "不限速", "2 MB/s", "5 MB/s", "10 MB/s" };

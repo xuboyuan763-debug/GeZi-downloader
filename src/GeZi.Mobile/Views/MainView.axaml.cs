@@ -49,6 +49,11 @@ namespace GeZi.Mobile.Views
 
             _wired = true;
 
+            // 平板判定的唯一来源：可用宽度。首次挂树先推一次（否则首帧会按手机版式画一下再跳），
+            // 之后跟着窗口尺寸变化走（平板横竖屏、分屏多任务都会触发）。
+            shell.SetViewport(Bounds.Width);
+            SizeChanged += (s2, e) => shell.SetViewport(e.NewSize.Width);
+
             shell.Parse.ClipboardReader = () => ReadClipboardAsync(top);
             shell.Accounts.ClipboardReader = () => ReadClipboardAsync(top);
             shell.SettingsVm.DirectoryPicker = () => PickFolderAsync(top);

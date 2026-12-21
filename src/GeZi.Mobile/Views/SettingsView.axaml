@@ -1,52 +1,123 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:primitives="clr-namespace:Avalonia.Controls.Primitives;assembly=Avalonia.Controls"
              x:Class="GeZi.Mobile.Views.SettingsView">
   <!--
-    设置页：只保留手机上真的有意义的项。
-    桌面端设置页（MainWindow.Settings.cs，1286 行）里的托盘常驻、悬浮小窗、边下边播、
-    内嵌浏览器、机械盘保护等在 Android 上不存在或由系统接管，故不呈现。
+    设置页（iOS 化，2026-12-21 第二轮）
+    结构照 iOS「设置」：标题 → 分组标题 → inset grouped 卡片，每行左标题右值。
+    平板下两列（Columns 由主壳推送），手机一列。
   -->
   <ScrollViewer>
-    <StackPanel Margin="14" Spacing="12">
+    <StackPanel Margin="0,4,0,24" Spacing="14">
 
-      <TextBlock Text="下载" Classes="h2" />
+      <TextBlock Text="设置" Classes="h1" Margin="4,0,0,0" />
 
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Text="单文件并发档位" Classes="tiny" />
-          <ComboBox SelectedIndex="{Binding TierIndex}" ItemsSource="{Binding TierOptions}" />
-          <TextBlock Text="{Binding ThreadsText}" Classes="tiny" />
-          <TextBlock Text="同时在下的文件数" Classes="tiny" />
-          <NumericUpDown Value="{Binding ParallelFiles}" Minimum="1" Maximum="6" Increment="1" />
-          <TextBlock Text="全场限速" Classes="tiny" />
-          <ComboBox SelectedIndex="{Binding SpeedIndex}" ItemsSource="{Binding SpeedOptions}" />
-          <CheckBox IsChecked="{Binding StrictVerify}" Content="严格校验（收尾做全量/抽样哈希）" />
-        </StackPanel>
-      </Border>
+      <primitives:UniformGrid Columns="{Binding Columns}">
+        <StackPanel Spacing="14" Margin="4">
+          <StackPanel Spacing="7">
+            <TextBlock Text="下载" Classes="sectionHeader" />
+            <Border Classes="group">
+              <StackPanel>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="*,180">
+                    <TextBlock Grid.Column="0" Text="并发档位" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" SelectedIndex="{Binding TierIndex}"
+                              ItemsSource="{Binding TierOptions}" HorizontalAlignment="Stretch" />
+                  </Grid>
+                </Border>
+                <Border Classes="separator" />
+                <Border Classes="row">
+                  <TextBlock Text="{Binding ThreadsText}" Classes="tiny" />
+                </Border>
+                <Border Classes="separator" />
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="*,140">
+                    <TextBlock Grid.Column="0" Text="同时下载文件数" VerticalAlignment="Center" />
+                    <NumericUpDown Grid.Column="1" Value="{Binding ParallelFiles}"
+                                   Minimum="1" Maximum="6" Increment="1" />
+                  </Grid>
+                </Border>
+                <Border Classes="separator" />
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="*,180">
+                    <TextBlock Grid.Column="0" Text="全场限速" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" SelectedIndex="{Binding SpeedIndex}"
+                              ItemsSource="{Binding SpeedOptions}" HorizontalAlignment="Stretch" />
+                  </Grid>
+                </Border>
+                <Border Classes="separator" />
+                <Border Classes="row">
+                  <CheckBox IsChecked="{Binding StrictVerify}" Content="严格校验（收尾做哈希）" />
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
 
-      <TextBlock Text="存储" Classes="h2" />
-
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Text="下载目录" Classes="tiny" />
-          <TextBlock Text="{Binding DownloadDir}" Classes="sub" TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="选择目录" Classes="ghost" Click="OnPick" />
-            <Button Content="保存设置" Classes="primary" Command="{Binding SaveCommand}" />
+          <StackPanel Spacing="7">
+            <TextBlock Text="存储" Classes="sectionHeader" />
+            <Border Classes="group">
+              <StackPanel>
+                <Border Classes="row">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="下载目录" />
+                    <TextBlock Text="{Binding DownloadDir}" Classes="tiny" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="separator" />
+                <Border Classes="row" Padding="8,8">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="选择目录" Classes="ghost" FontSize="16" MinHeight="40"
+                            Padding="10,8" Click="OnPick" />
+                    <Button Content="保存设置" Classes="primary" FontSize="16" MinHeight="40"
+                            Padding="14,8" Command="{Binding SaveCommand}" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </StackPanel>
-      </Border>
 
-      <TextBlock Text="外观" Classes="h2" />
+        <StackPanel Spacing="14" Margin="4">
+          <StackPanel Spacing="7">
+            <TextBlock Text="外观" Classes="sectionHeader" />
+            <Border Classes="group">
+              <StackPanel>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="*,180">
+                    <TextBlock Grid.Column="0" Text="主题" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" SelectedIndex="{Binding ThemeIndex}"
+                              ItemsSource="{Binding ThemeOptions}" HorizontalAlignment="Stretch" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
 
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <TextBlock Text="主题" Classes="tiny" />
-          <ComboBox SelectedIndex="{Binding ThemeIndex}" ItemsSource="{Binding ThemeOptions}" />
+          <StackPanel Spacing="7">
+            <TextBlock Text="关于" Classes="sectionHeader" />
+            <Border Classes="group">
+              <StackPanel>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="版本" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="2.4.5 · Android" Classes="tiny"
+                               VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+                <Border Classes="separator" />
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="协议" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="AGPL-3.0" Classes="tiny" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <TextBlock Text="{Binding Status}" Classes="sub" Margin="4,0,0,0" />
         </StackPanel>
-      </Border>
-
-      <TextBlock Text="{Binding Status}" Classes="sub" TextWrapping="Wrap" />
+      </primitives:UniformGrid>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

@@ -1,80 +1,202 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:GeZi.Mobile.ViewModels"
              xmlns:v="clr-namespace:GeZi.Mobile.Views"
              x:Class="GeZi.Mobile.Views.MainView"
              x:Name="Root">
   <!--
-    主壳：顶栏（品牌 + 灵岛提示）+ 内容区 + 底部页签。
-    对应桌面端 MainWindow.xaml 的「标题栏 / 主区 / 侧栏导航」三段式，按手机竖屏重排。
+    主壳（iOS 化 + 平板适配，2026-12-21 第二轮）
+    ============================================================
+    两套导航共用一套内容区：
+      · 手机（< 720 DIP）：顶栏 large title + 底部 TabBar（iOS 标准结构）
+      · 平板（≥ 720 DIP）：左侧 Sidebar（264，含大标题）+ 右侧内容区（居中最大宽 1000）
+    实现方式：Sidebar 放 Grid 第 0 列、TabBar 与顶栏在第 1 列，
+    用 IsVisible 切换 —— **内容区只实例化一份**，不会出现两套视图各自跑绑定的怪问题。
   -->
-  <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource AppBg}">
+  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,*,Auto" Background="{DynamicResource AppBg}">
 
-    <!-- ================= 顶栏 ================= -->
-    <Border Grid.Row="0" Background="{DynamicResource Surface}" Padding="16,12">
-      <StackPanel Spacing="2">
-        <TextBlock Text="鸽子下载" Classes="h2" />
-        <TextBlock Text="夸克 · UC · 阿里云盘 · 迅雷云盘" Classes="tiny" />
+    <!-- ===================== 平板：左侧 Sidebar ===================== -->
+    <Border Grid.Column="0" Grid.Row="0" Grid.RowSpan="3" Width="264"
+            Background="{DynamicResource SidebarBg}" IsVisible="{Binding IsTablet}"
+            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+      <Grid RowDefinitions="Auto,*">
+        <StackPanel Grid.Row="0" Margin="20,26,20,10">
+          <TextBlock Text="鸽子下载" Classes="largeTitle" />
+          <TextBlock Text="夸克 · UC · 阿里 · 迅雷" Classes="tiny" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Spacing="2">
+          <Button Classes="sidebarItem"
+                  Classes.active="{Binding IsParse}" Command="{Binding Tab0}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="⌁" FontSize="17" Foreground="{DynamicResource Primary}" />
+              <TextBlock Text="解析" />
+            </StackPanel>
+          </Button>
+          <Button Classes="sidebarItem"
+                  Classes.active="{Binding IsTasks}" Command="{Binding Tab1}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="⇩" FontSize="17" Foreground="{DynamicResource Primary}" />
+              <TextBlock Text="任务" />
+            </StackPanel>
+          </Button>
+          <Button Classes="sidebarItem"
+                  Classes.active="{Binding IsAccounts}" Command="{Binding Tab2}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="☺" FontSize="17" Foreground="{DynamicResource Primary}" />
+              <TextBlock Text="账号" />
+            </StackPanel>
+          </Button>
+          <Button Classes="sidebarItem"
+                  Classes.active="{Binding IsSettings}" Command="{Binding Tab3}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="⚙" FontSize="17" Foreground="{DynamicResource Primary}" />
+              <TextBlock Text="设置" />
+            </StackPanel>
+          </Button>
+          <Button Classes="sidebarItem"
+                  Classes.active="{Binding IsLogs}" Command="{Binding Tab4}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="▤" FontSize="17" Foreground="{DynamicResource Primary}" />
+              <TextBlock Text="日志" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ===================== 手机：顶栏 ===================== -->
+    <Border Grid.Column="1" Grid.Row="0" Background="{DynamicResource AppBg}" Padding="20,18,20,8"
+            IsVisible="{Binding !IsTablet}">
+      <StackPanel Spacing="0">
+        <TextBlock Text="鸽子下载" Classes="largeTitle" />
+        <TextBlock Text="夸克 · UC · 阿里 · 迅雷" Classes="tiny" />
       </StackPanel>
     </Border>
 
-    <!-- ================= 启动异常横幅（有才显示） ================= -->
-    <Border Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top" Margin="0,58,0,0" Padding="14,10"
-            CornerRadius="14" Background="#FF3A1D1F" BorderBrush="{DynamicResource Danger}"
+    <!-- ===================== 启动异常横幅（有才显示） ===================== -->
+    <Border Grid.Column="1" Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top"
+            Margin="16,86,16,0" Padding="14,10" CornerRadius="12"
+            Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Danger}"
             BorderThickness="1" IsVisible="{Binding HasStartupError}">
-      <ScrollViewer MaxHeight="180">
-        <TextBlock Text="{Binding StartupError}" Classes="tiny" TextWrapping="Wrap"
+      <ScrollViewer MaxHeight="160">
+        <TextBlock Text="{Binding StartupError}" Classes="tiny"
                    Foreground="{DynamicResource TextPrimary}" />
       </ScrollViewer>
     </Border>
 
-    <!-- ================= 灵岛提示（浮在内容之上） ================= -->
-    <Border Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Center"
-            Margin="0,58,0,0" Padding="14,8" CornerRadius="16"
-            Background="{DynamicResource PrimaryLight}" BorderBrush="{DynamicResource Primary}"
-            BorderThickness="1" IsVisible="{Binding ToastVisible}">
-      <TextBlock Text="{Binding Toast}" Classes="sub" Foreground="{DynamicResource TextPrimary}" />
+    <!-- ===================== 灵岛提示 ===================== -->
+    <Border Grid.Column="1" Grid.Row="0" Grid.RowSpan="2" VerticalAlignment="Top"
+            HorizontalAlignment="Center" Margin="0,86,0,0" Padding="16,10" CornerRadius="22"
+            Background="{DynamicResource SurfaceAlt}" IsVisible="{Binding ToastVisible}">
+      <TextBlock Text="{Binding Toast}" FontSize="14" Foreground="{DynamicResource TextPrimary}" />
     </Border>
 
-    <!-- ================= 内容 ================= -->
-    <Grid Grid.Row="1">
-
+    <!-- ===================== 内容区 ===================== -->
+    <Grid Grid.Column="1" Grid.Row="1">
       <!--
-        每个页面外面包一层 Panel，只让 **Panel** 负责可见性：
-        子视图自己带 DataContext（它的视图模型），如果可见性也写在子视图上，
-        就得在那个视图里反向引用主壳的 DataContext —— 跨名称作用域的绑定
-        一旦解析不到会静默失效（页面全空白），排查成本极高。
+        平板：内容居中、最大宽 1000（iPad 上「内容不撑满整屏」是常规做法，
+        否则一行文字宽到没法读）。
       -->
-      <Panel IsVisible="{Binding IsParse}">
-        <v:ParseView DataContext="{Binding Parse}" />
-      </Panel>
+      <!-- 内边距按平台给（平板宽出一截，贴边会显得挤）：两个 Border 二选一 -->
+      <Border Padding="16,4,16,12" IsVisible="{Binding !IsTablet}">
+        <Grid>
+          <Panel IsVisible="{Binding IsParse}">
+            <v:ParseView DataContext="{Binding Parse}" />
+          </Panel>
 
-      <Panel IsVisible="{Binding IsTasks}">
-        <v:TasksView DataContext="{Binding}" />
-      </Panel>
+          <Panel IsVisible="{Binding IsTasks}">
+            <v:TasksView DataContext="{Binding}" />
+          </Panel>
 
-      <Panel IsVisible="{Binding IsAccounts}">
-        <v:AccountsView DataContext="{Binding Accounts}" />
-      </Panel>
+          <Panel IsVisible="{Binding IsAccounts}">
+            <v:AccountsView DataContext="{Binding Accounts}" />
+          </Panel>
 
-      <Panel IsVisible="{Binding IsSettings}">
-        <v:SettingsView DataContext="{Binding SettingsVm}" />
-      </Panel>
+          <Panel IsVisible="{Binding IsSettings}">
+            <v:SettingsView DataContext="{Binding SettingsVm}" />
+          </Panel>
 
-      <Panel IsVisible="{Binding IsLogs}">
-        <v:LogsView DataContext="{Binding}" />
-      </Panel>
+          <Panel IsVisible="{Binding IsLogs}">
+            <v:LogsView DataContext="{Binding}" />
+          </Panel>
+        </Grid>
+      </Border>
+
+      <Border Padding="24,8,24,16" IsVisible="{Binding IsTablet}">
+        <Grid>
+          <Panel IsVisible="{Binding IsParse}">
+            <v:ParseView DataContext="{Binding Parse}" />
+          </Panel>
+
+          <Panel IsVisible="{Binding IsTasks}">
+            <v:TasksView DataContext="{Binding}" />
+          </Panel>
+
+          <Panel IsVisible="{Binding IsAccounts}">
+            <v:AccountsView DataContext="{Binding Accounts}" />
+          </Panel>
+
+          <Panel IsVisible="{Binding IsSettings}">
+            <v:SettingsView DataContext="{Binding SettingsVm}" />
+          </Panel>
+
+          <Panel IsVisible="{Binding IsLogs}">
+            <v:LogsView DataContext="{Binding}" />
+          </Panel>
+        </Grid>
+      </Border>
     </Grid>
 
-    <!-- ================= 底部页签 ================= -->
-    <Border Grid.Row="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
-            BorderThickness="0,1,0,0" Padding="6,6">
+    <!-- ===================== 手机：底部 TabBar ===================== -->
+    <Border Grid.Column="1" Grid.Row="2" Background="{DynamicResource TabBarBg}"
+            BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="4,2,4,6"
+            IsVisible="{Binding !IsTablet}">
       <Grid ColumnDefinitions="*,*,*,*,*">
-        <Button Grid.Column="0" Content="解析" Classes="ghost" Command="{Binding Tab0}" />
-        <Button Grid.Column="1" Content="任务" Classes="ghost" Command="{Binding Tab1}" />
-        <Button Grid.Column="2" Content="账号" Classes="ghost" Command="{Binding Tab2}" />
-        <Button Grid.Column="3" Content="设置" Classes="ghost" Command="{Binding Tab3}" />
-        <Button Grid.Column="4" Content="日志" Classes="ghost" Command="{Binding Tab4}" />
+        <Button Grid.Column="0" Classes="tab" Classes.active="{Binding IsParse}"
+                Command="{Binding Tab0}" HorizontalAlignment="Stretch">
+          <StackPanel Spacing="1" HorizontalAlignment="Center">
+            <TextBlock Text="⌁" FontSize="20" HorizontalAlignment="Center"
+                       Foreground="{Binding $parent[Button].Foreground}" />
+            <TextBlock Text="解析" FontSize="11" HorizontalAlignment="Center"
+                       Foreground="{Binding $parent[Button].Foreground}" />
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="1" Classes="tab" Classes.active="{Binding IsTasks}"
+                Command="{Binding Tab1}" HorizontalAlignment="Stretch">
+          <StackPanel Spacing="1" HorizontalAlignment="Center">
+            <TextBlock Text="⇩" FontSize="20" HorizontalAlignment="Center"
+                       Foreground="{Binding $parent[Button].Foreground}" />
+            <TextBlock Text="任务" FontSize="11" HorizontalAlignment="Center"
+                       Foreground="{Binding $parent[Button].Foreground}" />
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="2" Classes="tab" Classes.active="{Binding IsAccounts}"
+                Command="{Binding Tab2}" HorizontalAlignment="Stretch">
+          <StackPanel Spacing="1" HorizontalAlignment="Center">
+            <TextBlock Text="☺" FontSize="20" HorizontalAlignment="Center"
+                       Foreground="{Binding $parent[Button].Foreground}" />
+            <TextBlock Text="账号" FontSize="11" HorizontalAlignment="Center"
+                       Foreground="{Binding $parent[Button].Foreground}" />
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="3" Classes="tab" Classes.active="{Binding IsSettings}"
+                Command="{Binding Tab3}" HorizontalAlignment="Stretch">
+          <StackPanel Spacing="1" HorizontalAlignment="Center">
+            <TextBlock Text="⚙" FontSize="20" HorizontalAlignment="Center"
+                       Foreground="{Binding $parent[Button].Foreground}" />
+            <TextBlock Text="设置" FontSize="11" HorizontalAlignment="Center"
+                       Foreground="{Binding $parent[Button].Foreground}" />
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="4" Classes="tab" Classes.active="{Binding IsLogs}"
+                Command="{Binding Tab4}" HorizontalAlignment="Stretch">
+          <StackPanel Spacing="1" HorizontalAlignment="Center">
+            <TextBlock Text="▤" FontSize="20" HorizontalAlignment="Center"
+                       Foreground="{Binding $parent[Button].Foreground}" />
+            <TextBlock Text="日志" FontSize="11" HorizontalAlignment="Center"
+                       Foreground="{Binding $parent[Button].Foreground}" />
+          </StackPanel>
+        </Button>
       </Grid>
     </Border>
   </Grid>

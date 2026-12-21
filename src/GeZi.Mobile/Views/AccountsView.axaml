@@ -1,50 +1,61 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:primitives="clr-namespace:Avalonia.Controls.Primitives;assembly=Avalonia.Controls"
              x:Class="GeZi.Mobile.Views.AccountsView">
   <!--
-    账号页：四家各一张卡片。
-    桌面端这块是「账号列表弹窗 + 内嵌 WebView2 登录窗口」；Android 上换成「粘贴凭据 + 校验」，
-    原因写在 AccountsViewModel 的注释里（系统沙箱拿不到别家 Cookie、也没有 WebView2 运行时）。
+    账号页（iOS 化，2026-12-21 第二轮）
+    iOS 的做法：每张卡片就是一个「分组」，标题在上、说明是小字 footnote、输入是分组内的行。
+    平板下两列（Columns 由主壳推送），手机一列。
   -->
   <ScrollViewer>
-    <StackPanel Margin="14" Spacing="12">
+    <StackPanel Margin="0,4,0,24" Spacing="14">
 
-      <TextBlock Text="账号" Classes="h2" />
-      <TextBlock Classes="tiny" TextWrapping="Wrap"
-                 Text="手机端登录方式：在浏览器里登录对应网盘 → 复制 Cookie / token → 粘到下面。凭据用 AES-GCM 加密后存在应用私有目录，不会进备份包。" />
+      <TextBlock Text="账号" Classes="h1" Margin="4,0,0,0" />
+      <TextBlock Classes="tiny" Margin="4,0,0,0"
+                 Text="在浏览器里登录对应网盘 → 复制 Cookie / token → 粘到下面。凭据用 AES-GCM 加密后存在应用私有目录，不进备份包。" />
 
-      <TextBlock Text="{Binding Status}" Classes="sub" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding Status}" Classes="sub" Margin="4,0,0,0" />
 
       <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <!-- 手机 1 列、平板 2 列（关键：列数由视图模型给，视图不猜屏幕尺寸） -->
+            <primitives:UniformGrid Columns="{Binding $parent[ItemsControl].DataContext.Columns}" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+
         <ItemsControl.ItemTemplate>
           <DataTemplate>
-            <Border Classes="card" Margin="0,0,0,10">
-              <StackPanel Spacing="8">
+            <Border Classes="group" Margin="4" Padding="16,14">
+              <StackPanel Spacing="10">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Grid.Column="0">
                     <TextBlock Text="{Binding DisplayName}" Classes="h2" />
                     <TextBlock Text="{Binding Nick}" Classes="tiny" />
                   </StackPanel>
-                  <Border Grid.Column="1" CornerRadius="10" Padding="10,4" Background="{DynamicResource SurfaceAlt}">
+                  <Border Grid.Column="1" CornerRadius="12" Padding="10,4"
+                          Background="{DynamicResource SurfaceAlt}" VerticalAlignment="Top">
                     <TextBlock Text="{Binding State}" Classes="tiny" />
                   </Border>
                 </Grid>
 
-                <TextBlock Text="{Binding Help}" Classes="tiny" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Help}" Classes="tiny" />
 
                 <TextBox Text="{Binding Input}" Watermark="{Binding Placeholder}" />
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button Content="保存并校验" Classes="primary" Click="OnSave" />
-                  <Button Content="粘贴" Classes="ghost" Click="OnPaste" />
-                  <Button Content="退出登录" Classes="ghost" Click="OnLogout" />
+                  <Button Content="保存并校验" Classes="primary" FontSize="16" MinHeight="42"
+                          Padding="14,10" Click="OnSave" />
+                  <Button Content="粘贴" Classes="ghost" FontSize="16" MinHeight="42"
+                          Padding="10,10" Click="OnPaste" />
+                  <Button Content="退出" Classes="ghost" FontSize="16" MinHeight="42"
+                          Padding="10,10" Foreground="{DynamicResource Danger}" Click="OnLogout" />
                 </StackPanel>
               </StackPanel>
             </Border>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-
     </StackPanel>
   </ScrollViewer>
 </UserControl>

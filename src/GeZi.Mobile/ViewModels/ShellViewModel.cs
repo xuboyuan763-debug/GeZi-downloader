@@ -38,6 +38,8 @@ namespace GeZi.Mobile.ViewModels
         private bool _toastVisible;
         private int _toastToken;
         private string _startupError = "";
+        private double _viewportWidth = 400;
+        private MobileTask _selectedTask;
 
         public ShellViewModel(MobilePaths paths, MobileSettings settings, AccountVault vault,
             PanSession session, LogHub log)
@@ -124,6 +126,50 @@ namespace GeZi.Mobile.ViewModels
         public bool IsAccounts { get { return _tab == 2; } }
         public bool IsSettings { get { return _tab == 3; } }
         public bool IsLogs { get { return _tab == 4; } }
+
+        /// <summary>
+        /// 当前可用宽度（DIP，由 MainView 在尺寸变化时推过来）。
+        /// 平板适配的全部判断都基于它，**不看设备型号、不看 inches**：
+        /// 同一台平板横屏/竖屏、分屏多任务时宽度差别很大，按型号判断一定会错。
+        /// </summary>
+        public double ViewportWidth { get { return _viewportWidth; } }
+
+        /// <summary>
+        /// 是否走平板布局（≥ 720 DIP 就当平板）。
+        /// 720 的来历：iPad 竖屏 768pt、Android 平板常见 800dp、折叠屏展开约 700–900dp，
+        /// 取 720 能把「手机横屏（约 800×360）」之外的大屏设备都归进来，
+        /// 同时不会把普通手机横屏误判成平板（横屏手机高度只有 ~360，仍是手机版式的体验）。
+        /// </summary>
+        public bool IsTablet { get { return _viewportWidth >= 720; } }
+
+        /// <summary>由视图层在 SizeChanged 时调用；值没变就直接返回，避免无谓重排。</summary>
+        public void SetViewport(double width)
+        {
+            if (width <= 0 || Math.Abs(width - _viewportWidth) < 1)
+                return;
+            _viewportWidth = width;
+            Raise("ViewportWidth");
+            Raise("IsTablet");
+            if (Parse != null)
+                Parse.IsTablet = IsTablet;
+            if (Accounts != null)
+                Accounts.Columns = IsTablet ? 2 : 1;
+            if (SettingsVm != null)
+                SettingsVm.Columns = IsTablet ? 2 : 1;
+        }
+
+        /// <summary>任务页选中的那一行（平板右栏显示详情用）。</summary>
+        public MobileTask SelectedTask
+        {
+            get { return _selectedTask; }
+            set
+            {
+                if (Set(ref _selectedTask, value))
+                    Raise("HasSelectedTask");
+            }
+        }
+
+        public bool HasSelectedTask { get { return _selectedTask != null; } }
 
         public bool HasTasks { get { return Center.Tasks.Count > 0; } }
 

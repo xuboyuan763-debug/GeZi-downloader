@@ -2,62 +2,137 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GeZi.Mobile.Views.ParseView">
   <!--
-    解析页：粘贴分享链接 → 解析 → 勾文件 → 下载。
-    对应桌面端 MainWindow.xaml 的「链接输入区 + 分享文件列表」两块（那里是左右分栏，
-    这里是上下堆叠 —— 手机竖屏只有一列可用）。
+    解析页（iOS 化 + 平板两栏，2026-12-21 第二轮）
+    两块内容：① 链接输入 ② 分享文件列表。
+      · 手机：上下堆叠（一列），操作按钮固定在底部
+      · 平板：左列 380 放输入与状态，右列放列表与批量操作 —— 平板上一眼能同时看到
+        「我粘了什么」和「里面有什么文件」，不用来回滚。
   -->
-  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="14" >
+  <Grid>
 
-    <Border Grid.Row="0" Classes="card">
-      <StackPanel Spacing="10">
-        <TextBlock Text="分享链接" Classes="tiny" />
-        <TextBox Text="{Binding Link}" Watermark="粘贴夸克 / UC / 阿里 / 迅雷分享链接或整段文案"
-                 AcceptsReturn="True" TextWrapping="Wrap" Height="72" />
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBox Grid.Column="0" Text="{Binding Passcode}" Watermark="提取码（没有就留空）" />
-          <Button Grid.Column="1" Content="粘贴" Classes="ghost" Margin="8,0,0,0"
-                  Command="{Binding PasteCommand}" />
-        </Grid>
-        <Grid ColumnDefinitions="*,Auto,Auto">
-          <Button Grid.Column="0" Content="解析" Classes="primary" Command="{Binding ParseCommand}" />
-          <Button Grid.Column="1" Content="返回上级" Classes="ghost" Margin="8,0,0,0"
-                  Command="{Binding UpCommand}" />
-          <Button Grid.Column="2" Content="全选" Classes="ghost" Margin="8,0,0,0" Click="OnSelectAll" />
-        </Grid>
+    <!-- ===================== 手机版式 ===================== -->
+    <Grid RowDefinitions="Auto,Auto,*,Auto" IsVisible="{Binding !IsTablet}">
+
+      <Border Grid.Row="0" Classes="group" Padding="14" Margin="0,0,0,12">
+        <StackPanel Spacing="10">
+          <TextBox Text="{Binding Link}" Watermark="粘贴分享链接或整段文案"
+                   AcceptsReturn="True" TextWrapping="Wrap" Height="84" />
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox Grid.Column="0" Text="{Binding Passcode}" Watermark="提取码（可选）" />
+            <Button Grid.Column="1" Content="粘贴" Classes="ghost" Margin="6,0,0,0"
+                    Command="{Binding PasteCommand}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <StackPanel Grid.Row="1" Spacing="4" Margin="4,0,4,12">
+        <TextBlock Text="{Binding Status}" Classes="sub" />
+        <TextBlock Text="{Binding Title}" Classes="tiny" />
       </StackPanel>
-    </Border>
 
-    <TextBlock Grid.Row="1" Text="{Binding Status}" Classes="sub" Margin="2,12,2,6" TextWrapping="Wrap" />
+      <Border Grid.Row="2" Classes="group" Margin="0,0,0,12">
+        <Grid RowDefinitions="Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="16,10,8,6">
+            <TextBlock Grid.Column="0" Text="分享内容" Classes="sectionHeader" Margin="0" />
+            <Button Grid.Column="1" Content="返回上级" Classes="ghost" FontSize="15"
+                    MinHeight="34" Padding="8,4" Command="{Binding UpCommand}" />
+            <Button Grid.Column="2" Content="全选" Classes="ghost" FontSize="15"
+                    MinHeight="34" Padding="8,4" Click="OnSelectAll" />
+          </Grid>
+          <ListBox Grid.Row="1" ItemsSource="{Binding Items}" Margin="0,0,0,6">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="40,*,Auto,Auto" Height="56" Margin="8,0">
+                  <TextBlock Grid.Column="0" Text="{Binding Icon}" FontSize="19"
+                             VerticalAlignment="Center" HorizontalAlignment="Center" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,8,0">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding SizeText}" Classes="tiny" />
+                  </StackPanel>
+                  <CheckBox Grid.Column="2" IsChecked="{Binding IsSelected}" IsVisible="{Binding !IsDir}"
+                            VerticalAlignment="Center" MinHeight="40" />
+                  <TextBlock Grid.Column="3" Text="›" Classes="chevron" IsVisible="{Binding IsDir}" />
+                  <Button Grid.Column="3" Content="进入" Classes="ghost" IsVisible="{Binding IsDir}"
+                          FontSize="15" MinHeight="34" Padding="8,4" Click="OnEnterDir" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
 
-    <TextBlock Grid.Row="2" Text="{Binding Title}" Classes="tiny" Margin="2,0,2,6" TextWrapping="Wrap" />
+      <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
+        <Button Grid.Column="0" Content="下载所选" Classes="primary" Command="{Binding DownloadCommand}" />
+        <Button Grid.Column="1" Content="全部" Classes="ghost" Margin="10,0,0,0"
+                Command="{Binding DownloadAllCommand}" />
+      </Grid>
+    </Grid>
 
-    <Border Grid.Row="3" Classes="card" Padding="0">
-      <ListBox ItemsSource="{Binding Items}" Background="Transparent">
-        <ListBox.ItemTemplate>
-          <DataTemplate>
-            <Grid ColumnDefinitions="Auto,*,Auto" Height="64">
-              <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" IsVisible="{Binding !IsDir}"
-                        VerticalAlignment="Center" />
-              <TextBlock Grid.Column="0" Text="{Binding Icon}" FontSize="20" VerticalAlignment="Center"
-                         IsVisible="{Binding IsDir}" Margin="10,0,0,0" />
-              <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,8,0">
-                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxLines="2"
-                           TextWrapping="Wrap" />
-                <TextBlock Text="{Binding SizeText}" Classes="tiny" />
-              </StackPanel>
-              <Button Grid.Column="2" Content="进入" Classes="ghost" IsVisible="{Binding IsDir}"
-                      Click="OnEnterDir" Margin="0,0,8,0" />
+    <!-- ===================== 平板版式（两栏） ===================== -->
+    <Grid ColumnDefinitions="380,*" IsVisible="{Binding IsTablet}">
+
+      <StackPanel Grid.Column="0" Spacing="12">
+        <TextBlock Text="分享链接" Classes="sectionHeader" Margin="4,0,0,6" />
+        <Border Classes="group" Padding="14">
+          <StackPanel Spacing="10">
+            <TextBox Text="{Binding Link}" Watermark="粘贴分享链接或整段文案"
+                     AcceptsReturn="True" TextWrapping="Wrap" Height="120" />
+            <TextBox Text="{Binding Passcode}" Watermark="提取码（可选）" />
+            <Grid ColumnDefinitions="*,Auto">
+              <Button Grid.Column="0" Content="解析" Classes="primary" Command="{Binding ParseCommand}" />
+              <Button Grid.Column="1" Content="粘贴" Classes="ghost" Margin="8,0,0,0"
+                      Command="{Binding PasteCommand}" />
             </Grid>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-    </Border>
+          </StackPanel>
+        </Border>
 
-    <Grid Grid.Row="4" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
-      <Button Grid.Column="0" Content="下载所选（免转存）" Classes="primary"
-              Command="{Binding DownloadCommand}" />
-      <Button Grid.Column="1" Content="全部下载" Classes="ghost" Margin="8,0,0,0"
-              Command="{Binding DownloadAllCommand}" />
+        <Border Classes="group" Padding="16">
+          <StackPanel Spacing="6">
+            <TextBlock Text="状态" Classes="sectionHeader" Margin="0,0,0,4" />
+            <TextBlock Text="{Binding Status}" Classes="sub" />
+            <TextBlock Text="{Binding Title}" Classes="tiny" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <Border Grid.Column="1" Classes="group" Margin="24,0,0,0">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="18,12,12,8">
+            <TextBlock Grid.Column="0" Text="分享内容" Classes="sectionHeader" Margin="0" />
+            <Button Grid.Column="1" Content="返回上级" Classes="ghost" FontSize="15"
+                    MinHeight="34" Padding="8,4" Command="{Binding UpCommand}" />
+            <Button Grid.Column="2" Content="全选" Classes="ghost" FontSize="15"
+                    MinHeight="34" Padding="8,4" Click="OnSelectAll" />
+          </Grid>
+
+          <ListBox Grid.Row="1" ItemsSource="{Binding Items}" Margin="0,0,0,8">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="44,*,Auto,Auto" Height="60" Margin="10,0">
+                  <TextBlock Grid.Column="0" Text="{Binding Icon}" FontSize="20"
+                             VerticalAlignment="Center" HorizontalAlignment="Center" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,10,0">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding SizeText}" Classes="tiny" />
+                  </StackPanel>
+                  <CheckBox Grid.Column="2" IsChecked="{Binding IsSelected}" IsVisible="{Binding !IsDir}"
+                            VerticalAlignment="Center" MinHeight="40" />
+                  <TextBlock Grid.Column="3" Text="›" Classes="chevron" IsVisible="{Binding IsDir}" />
+                  <Button Grid.Column="3" Content="进入" Classes="ghost" IsVisible="{Binding IsDir}"
+                          FontSize="15" MinHeight="34" Padding="8,4" Click="OnEnterDir" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <Border Grid.Row="2" Classes="separator" Margin="0" />
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="16,12">
+            <Button Grid.Column="0" Content="下载所选" Classes="primary" Command="{Binding DownloadCommand}" />
+            <Button Grid.Column="1" Content="全部下载" Classes="ghost" Margin="10,0,0,0"
+                    Command="{Binding DownloadAllCommand}" />
+          </Grid>
+        </Grid>
+      </Border>
     </Grid>
   </Grid>
 </UserControl>

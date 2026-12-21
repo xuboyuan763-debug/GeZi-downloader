@@ -1,89 +1,229 @@
-<!-- Styles.axaml —— 移动端样式表（2026-12-21）
-  桌面端对应 Resources/Styles.*.xaml 那一套（卡片 / 按钮 / 输入框 / 列表）。
-  手机上按触控尺寸重排：控件最小高度 44px，列表行 64px，圆角 12px。
+<!--
+  Styles.axaml —— iOS 化样式表（2026-12-21 第二轮）
+  ============================================================
+  桌面端那一套（Resources/Styles.*.xaml）是为鼠标 + 1240px 宽的窗口调的；
+  这里按 iOS HIG 重做，只保留三类东西：
+    · 分组列表（inset grouped）：圆角卡片 + 行内分隔线 + 右侧 chevron
+    · 填充/文字按钮：systemBlue 填充、圆角 12、高 50（触控舒适区）
+    · 大标题/次级文字：34px 粗体大标题 + 三层文字灰度
 
-  这里只定义「和桌面端一致的那部分观感」，不做像素级复刻：
-  桌面端依赖 273 处 DynamicResource 画刷与 WindowChrome 自绘标题栏，
-  Android 上既没有标题栏也没有鼠标悬停，照抄只会得到一堆用不上的样式。 -->
-
+  全部用 DynamicResource：主题切换（深浅）跟着 ThemeDictionaries 走，
+  资源解析失败也只是「没效果」，不会在启动期抛异常（闪退教训）。
+-->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+  <!-- ===================== 文字 ===================== -->
   <Style Selector="TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
   </Style>
 
+  <!-- iOS Large Title：34pt Bold，页面顶部那一个大标题 -->
+  <Style Selector="TextBlock.largeTitle">
+    <Setter Property="FontSize" Value="34" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Margin" Value="0,0,0,2" />
+  </Style>
+
+  <!-- 次级标题（iOS title3 20pt Semibold） -->
   <Style Selector="TextBlock.h1">
     <Setter Property="FontSize" Value="20" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
   <Style Selector="TextBlock.h2">
-    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontSize" Value="17" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
+  <!-- iOS secondaryLabel 15pt -->
   <Style Selector="TextBlock.sub">
     <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
+  <!-- iOS footnote 13pt / tertiaryLabel -->
   <Style Selector="TextBlock.tiny">
-    <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- 分组列表的小节标题（大写小字，iOS grouped 的 header） -->
+  <Style Selector="TextBlock.sectionHeader">
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Margin" Value="16,0,16,7" />
+  </Style>
+
+  <Style Selector="TextBlock.mono">
+    <Setter Property="FontFamily" Value="monospace" />
     <Setter Property="FontSize" Value="12" />
   </Style>
 
+  <!-- 右侧 chevron（iOS 行的 disclosure 指示） -->
+  <Style Selector="TextBlock.chevron">
+    <Setter Property="Foreground" Value="{DynamicResource TextTertiary}" />
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="6,0,0,0" />
+  </Style>
+
+  <!-- ===================== 分组卡片（inset grouped） ===================== -->
+  <Style Selector="Border.group">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <!-- 兼容旧标记：card 现在就是 iOS 的分组卡片，不再有 1px 描边 -->
   <Style Selector="Border.card">
     <Setter Property="Background" Value="{DynamicResource Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="14" />
-    <Setter Property="Padding" Value="14" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="16" />
   </Style>
 
+  <!-- 分组内的一行：左侧图标/文字，右侧 chevron 或数值 -->
+  <Style Selector="Border.row">
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="MinHeight" Value="52" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!-- 行内分隔线：iOS 的分隔线从左侧 16pt 开始，不顶到卡片边 -->
+  <Style Selector="Border.separator">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource Line}" />
+    <Setter Property="Margin" Value="16,0,0,0" />
+  </Style>
+
+  <!-- ===================== 按钮 ===================== -->
   <Style Selector="Button">
     <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="MinHeight" Value="44" />
-    <Setter Property="Padding" Value="14,10" />
-    <Setter Property="FontSize" Value="14" />
+    <Setter Property="MinHeight" Value="50" />
+    <Setter Property="Padding" Value="18,13" />
+    <Setter Property="FontSize" Value="17" />
     <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
 
+  <!-- 主按钮：iOS 的 filled button -->
   <Style Selector="Button.primary">
     <Setter Property="Background" Value="{DynamicResource Primary}" />
-    <Setter Property="Foreground" Value="White" />
+    <Setter Property="Foreground" Value="#FFFFFFFF" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
+  <!-- 次级按钮：iOS 的 tinted/plain button（只有文字是 systemBlue） -->
   <Style Selector="Button.ghost">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource Primary}" />
+    <Setter Property="FontWeight" Value="Regular" />
   </Style>
 
   <Style Selector="Button.danger">
     <Setter Property="Background" Value="{DynamicResource Danger}" />
-    <Setter Property="Foreground" Value="White" />
+    <Setter Property="Foreground" Value="#FFFFFFFF" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
-  <Style Selector="TextBox">
-    <Setter Property="CornerRadius" Value="12" />
-    <Setter Property="MinHeight" Value="44" />
-    <Setter Property="Background" Value="{DynamicResource SurfaceSunken}" />
+  <!-- 分组列表里的行按钮（整行可点，右对齐数值 + chevron） -->
+  <Style Selector="Button.rowButton">
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="MinHeight" Value="52" />
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="CornerRadius" Value="0" />
   </Style>
 
-  <Style Selector="ProgressBar">
-    <Setter Property="Height" Value="6" />
+  <!-- 底部页签（iOS TabBar item）：图标 + 一行小字 -->
+  <Style Selector="Button.tab">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+    <Setter Property="MinHeight" Value="48" />
+    <Setter Property="Padding" Value="4,6" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+
+  <Style Selector="Button.tab.active">
     <Setter Property="Foreground" Value="{DynamicResource Primary}" />
-    <Setter Property="Background" Value="{DynamicResource SurfaceSunken}" />
   </Style>
 
+  <!-- 侧栏项（平板）：圆角高亮行 -->
+  <Style Selector="Button.sidebarItem">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="MinHeight" Value="46" />
+    <Setter Property="Margin" Value="8,1" />
+    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="CornerRadius" Value="10" />
+  </Style>
+
+  <Style Selector="Button.sidebarItem.active">
+    <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- ===================== 输入 ===================== -->
+  <Style Selector="TextBox">
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="MinHeight" Value="46" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    <Setter Property="Padding" Value="14,12" />
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+
+  <Style Selector="ComboBox">
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="MinHeight" Value="46" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    <Setter Property="FontSize" Value="17" />
+  </Style>
+
+  <Style Selector="CheckBox">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="MinHeight" Value="44" />
+  </Style>
+
+  <!-- ===================== 进度 ===================== -->
+  <Style Selector="ProgressBar">
+    <Setter Property="Height" Value="4" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="Foreground" Value="{DynamicResource Primary}" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+  </Style>
+
+  <!-- ===================== 列表 ===================== -->
   <Style Selector="ListBox">
     <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="52" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+
+  <!-- 分组列表里选中行不要出现 Fluent 的蓝色块 -->
+  <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SelectedRow}" />
   </Style>
 
 </Styles>

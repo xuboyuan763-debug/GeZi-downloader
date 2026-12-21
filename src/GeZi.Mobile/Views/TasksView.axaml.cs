@@ -67,5 +67,28 @@ namespace GeZi.Mobile.Views
             var c = Center;
             if (c != null) c.ClearFinished();
         }
+
+        // ---- 平板右栏（选中任务详情）的三个按钮 ----
+
+        private void OnDetailPause(object sender, RoutedEventArgs e)
+        {
+            var shell = DataContext as ShellViewModel;
+            if (shell != null && shell.SelectedTask != null)
+                shell.Center.Pause(shell.SelectedTask);
+        }
+
+        private void OnDetailResume(object sender, RoutedEventArgs e)
+        {
+            var shell = DataContext as ShellViewModel;
+            if (shell != null && shell.SelectedTask != null)
+                shell.Center.Resume(shell.SelectedTask);
+        }
+
+        private void OnDetailCancel(object sender, RoutedEventArgs e)
+        {
+            var shell = DataContext as ShellViewModel;
+            if (shell != null && shell.SelectedTask != null)
+                shell.Center.Cancel(shell.SelectedTask);
+        }
     }
 }

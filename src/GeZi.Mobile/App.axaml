@@ -4,43 +4,78 @@
              RequestedThemeVariant="Default">
 
   <!--
-    Android 端外观（2026-12-21 移植）。
-    色值直接取自桌面端的 Resources/Colors.Dark.xaml 与 Colors.Light.xaml —— **不是重新调色**，
-    这样两端看起来是同一个产品。键名也照抄（AppBg / Surface / Primary / TextPrimary…），
-    以后要改主题时两边对得上。
+    外观（2026-12-21 第二轮：iOS 化）。
+    ============================================================
+    规则只有两条：
+      1. **颜色全部走 ThemeDictionaries** —— 浅色/深色两套值，跟随系统主题自动切换
+         （对应桌面端的 Colors.Light.xaml / Colors.Dark.xaml 那套「换字典不换界面」思路）。
+      2. 键名沿用桌面端的语义（AppBg / Surface / Primary / TextPrimary…），
+         但**取值换成 iOS 系统色**，这样手机上的观感是 iOS 而不是 Windows 的靛蓝。
+
+    iOS 取色依据（Apple HIG / 系统色值）：
+      · 深色：systemBackground #000000、secondarySystemBackground #1C1C1E、
+              tertiarySystemBackground #2C2C2E、separator #38383A、
+              systemBlue #0A84FF、systemRed #FF453A、systemGreen #30D158、systemYellow #FFD60A
+      · 浅色：systemBackground #FFFFFF、secondarySystemBackground #F2F2F7、
+              separator #C6C6C8、systemBlue #007AFF、systemRed #FF3B30、
+              systemGreen #34C759、systemYellow #FFCC00
+      · 文字：label 全不透明 / secondaryLabel 60% / tertiaryLabel 30%（按 iOS 的 alpha 规则）
   -->
   <Application.Resources>
     <ResourceDictionary>
-      <!-- 深色（默认） -->
-      <Color x:Key="AppBgColor">#FF1A1D23</Color>
-      <Color x:Key="SurfaceColor">#FF22262E</Color>
-      <Color x:Key="SurfaceAltColor">#FF282D36</Color>
-      <Color x:Key="SurfaceSunkenColor">#FF15181D</Color>
-      <Color x:Key="PrimaryColor">#FF5B74F0</Color>
-      <Color x:Key="PrimaryLightColor">#FF232A47</Color>
-      <Color x:Key="SuccessColor">#FF10B981</Color>
-      <Color x:Key="WarningColor">#FFF59E0B</Color>
-      <Color x:Key="DangerColor">#FFEF4444</Color>
-      <Color x:Key="TextPrimaryColor">#FFE8EAF0</Color>
-      <Color x:Key="TextSecondaryColor">#FFA8B0C0</Color>
-      <Color x:Key="TextTertiaryColor">#FF8A93A6</Color>
-      <Color x:Key="BorderColor">#FF333844</Color>
-      <Color x:Key="BorderStrongColor">#FF454C5C</Color>
+      <ResourceDictionary.ThemeDictionaries>
 
-      <SolidColorBrush x:Key="AppBg" Color="{DynamicResource AppBgColor}" />
-      <SolidColorBrush x:Key="Surface" Color="{DynamicResource SurfaceColor}" />
-      <SolidColorBrush x:Key="SurfaceAlt" Color="{DynamicResource SurfaceAltColor}" />
-      <SolidColorBrush x:Key="SurfaceSunken" Color="{DynamicResource SurfaceSunkenColor}" />
-      <SolidColorBrush x:Key="Primary" Color="{DynamicResource PrimaryColor}" />
-      <SolidColorBrush x:Key="PrimaryLight" Color="{DynamicResource PrimaryLightColor}" />
-      <SolidColorBrush x:Key="Success" Color="{DynamicResource SuccessColor}" />
-      <SolidColorBrush x:Key="Warning" Color="{DynamicResource WarningColor}" />
-      <SolidColorBrush x:Key="Danger" Color="{DynamicResource DangerColor}" />
-      <SolidColorBrush x:Key="TextPrimary" Color="{DynamicResource TextPrimaryColor}" />
-      <SolidColorBrush x:Key="TextSecondary" Color="{DynamicResource TextSecondaryColor}" />
-      <SolidColorBrush x:Key="TextTertiary" Color="{DynamicResource TextTertiaryColor}" />
-      <SolidColorBrush x:Key="Line" Color="{DynamicResource BorderColor}" />
-      <SolidColorBrush x:Key="LineStrong" Color="{DynamicResource BorderStrongColor}" />
+        <!-- ======================= 深色（iOS Dark） ======================= -->
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="AppBg" Color="#FF000000" />
+          <SolidColorBrush x:Key="Surface" Color="#FF1C1C1E" />
+          <SolidColorBrush x:Key="SurfaceAlt" Color="#FF2C2C2E" />
+          <SolidColorBrush x:Key="SurfaceSunken" Color="#FF1C1C1E" />
+          <SolidColorBrush x:Key="GroupBg" Color="#FF000000" />
+
+          <SolidColorBrush x:Key="Primary" Color="#FF0A84FF" />
+          <SolidColorBrush x:Key="PrimaryLight" Color="#330A84FF" />
+          <SolidColorBrush x:Key="Success" Color="#FF30D158" />
+          <SolidColorBrush x:Key="Warning" Color="#FFFFD60A" />
+          <SolidColorBrush x:Key="Danger" Color="#FFFF453A" />
+
+          <SolidColorBrush x:Key="TextPrimary" Color="#FFFFFFFF" />
+          <SolidColorBrush x:Key="TextSecondary" Color="#99EBEBF5" />
+          <SolidColorBrush x:Key="TextTertiary" Color="#4DEBEBF5" />
+
+          <SolidColorBrush x:Key="Line" Color="#FF38383A" />
+          <SolidColorBrush x:Key="LineStrong" Color="#FF48484A" />
+          <SolidColorBrush x:Key="TabBarBg" Color="#F21C1C1E" />
+          <SolidColorBrush x:Key="SidebarBg" Color="#FF1C1C1E" />
+          <SolidColorBrush x:Key="SelectedRow" Color="#FF2C2C2E" />
+        </ResourceDictionary>
+
+        <!-- ======================= 浅色（iOS Light） ======================= -->
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="AppBg" Color="#FFF2F2F7" />
+          <SolidColorBrush x:Key="Surface" Color="#FFFFFFFF" />
+          <SolidColorBrush x:Key="SurfaceAlt" Color="#FFE9E9EE" />
+          <SolidColorBrush x:Key="SurfaceSunken" Color="#FFFFFFFF" />
+          <SolidColorBrush x:Key="GroupBg" Color="#FFF2F2F7" />
+
+          <SolidColorBrush x:Key="Primary" Color="#FF007AFF" />
+          <SolidColorBrush x:Key="PrimaryLight" Color="#1A007AFF" />
+          <SolidColorBrush x:Key="Success" Color="#FF34C759" />
+          <SolidColorBrush x:Key="Warning" Color="#FFFFCC00" />
+          <SolidColorBrush x:Key="Danger" Color="#FFFF3B30" />
+
+          <SolidColorBrush x:Key="TextPrimary" Color="#FF000000" />
+          <SolidColorBrush x:Key="TextSecondary" Color="#993C3C43" />
+          <SolidColorBrush x:Key="TextTertiary" Color="#4D3C3C43" />
+
+          <SolidColorBrush x:Key="Line" Color="#FFC6C6C8" />
+          <SolidColorBrush x:Key="LineStrong" Color="#FFAEAEB2" />
+          <SolidColorBrush x:Key="TabBarBg" Color="#F2F9F9F9" />
+          <SolidColorBrush x:Key="SidebarBg" Color="#FFF2F2F7" />
+          <SolidColorBrush x:Key="SelectedRow" Color="#FFE5E5EA" />
+        </ResourceDictionary>
+
+      </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
   </Application.Resources>
 

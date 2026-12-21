@@ -46,10 +46,17 @@ namespace GeZi.Android
         Exported = true,
         Icon = "@drawable/icon",
         MainLauncher = true,
-        ScreenOrientation = ScreenOrientation.Portrait,
+        // 🚨 平板适配（2026-12-21 第二轮）：**不能**锁竖屏。
+        //    锁竖屏等于把平板当大号手机用 —— 横屏时整个界面被系统强制旋转，
+        //    侧边栏 + 内容区那套布局根本没有机会生效。交给系统，按可用宽度自适应。
+        ScreenOrientation = ScreenOrientation.Unspecified,
         ConfigurationChanges = ConfigChanges.Orientation
             | ConfigChanges.ScreenSize
+            | ConfigChanges.SmallestScreenSize
+            | ConfigChanges.ScreenLayout
+            | ConfigChanges.LayoutDirection
             | ConfigChanges.UiMode
+            | ConfigChanges.Density
             | ConfigChanges.KeyboardHidden)]
     public class MainActivity : AvaloniaMainActivity<App>
     {

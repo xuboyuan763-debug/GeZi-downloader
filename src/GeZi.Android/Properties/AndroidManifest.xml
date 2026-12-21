@@ -17,6 +17,14 @@
   <!-- 下载完成后提示（Android 13+ 需要运行时授权，没授权就只是不弹通知，不影响下载） -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+  <!-- 平板/折叠屏：显式声明支持大屏与自由缩放（targetSdk 24+ 默认就支持，
+       写出来是为了让「平板单独适配」这件事在清单里也有据可查） -->
+  <supports-screens android:smallScreens="true"
+                    android:normalScreens="true"
+                    android:largeScreens="true"
+                    android:xlargeScreens="true"
+                    android:resizeable="true" />
+
   <application android:label="鸽子下载"
                android:icon="@drawable/icon"
                android:allowBackup="false"

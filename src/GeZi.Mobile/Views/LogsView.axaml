@@ -1,18 +1,17 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GeZi.Mobile.Views.LogsView">
-  <!-- 日志页：最近 300 条（环形缓冲上限在 LogHub 里）。 -->
-  <Grid RowDefinitions="Auto,*" Margin="14">
-    <StackPanel Grid.Row="0" Spacing="2">
-      <TextBlock Text="日志" Classes="h2" />
-      <TextBlock Classes="tiny" TextWrapping="Wrap"
-                 Text="完整日志写在应用私有目录的 GeZi.log（超过 2MB 自动滚一份 .1）。" />
-    </StackPanel>
-    <Border Grid.Row="1" Classes="card" Padding="6" Margin="0,10,0,0">
+  <!-- 日志页（iOS 化）：等宽字体、分组卡片、最近 300 条。 -->
+  <Grid RowDefinitions="Auto,Auto,*" Margin="0,4,0,12">
+    <TextBlock Grid.Row="0" Text="日志" Classes="h1" Margin="4,0,0,0" />
+    <TextBlock Grid.Row="1" Classes="tiny" Margin="4,4,0,12"
+               Text="完整日志在应用私有目录的 GeZi.log（超过 2MB 自动滚一份 .1）。" />
+
+    <Border Grid.Row="2" Classes="group" Padding="8">
       <ListBox ItemsSource="{Binding LogLines}" Background="Transparent">
         <ListBox.ItemTemplate>
           <DataTemplate>
-            <TextBlock Text="{Binding}" Classes="tiny" TextWrapping="Wrap" FontFamily="monospace" />
+            <TextBlock Text="{Binding}" Classes="mono" TextWrapping="Wrap" Margin="0,2" />
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>

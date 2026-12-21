@@ -2,51 +2,143 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="GeZi.Mobile.Views.TasksView">
   <!--
-    任务页：下载队列。
-    对应桌面端「下载任务」列表（MainWindow.Tasks.cs，3048 行）。
-    桌面端的「边下边播 / 打开文件夹 / 复制直链 / 优先级窗口」在手机上按不可用或改由系统接管，
-    这里只留真实可用的四个动作：暂停 / 继续 / 取消 / 清理。
+    任务页（iOS 化 + 平板分栏，2026-12-21 第二轮）
+      · 手机：一列任务卡片，行内直接给暂停/继续/取消
+      · 平板：左列任务列表（选中高亮），右列「选中任务详情」—— 大进度数字 + 速度 + 目标路径 +
+        操作按钮。平板上横向空间够，详情放右栏比塞在行里清楚得多。
+    DataContext 是 ShellViewModel（要拿 Center 与 SelectedTask）。
   -->
-  <Grid RowDefinitions="Auto,*,Auto" Margin="14">
+  <Grid>
 
-    <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-      <StackPanel Grid.Column="0">
-        <TextBlock Text="{Binding TaskCountText}" Classes="h2" />
-        <TextBlock Text="{Binding RunningCountText}" Classes="tiny" />
-      </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-        <Button Content="全部取消" Classes="ghost" Click="OnCancelAll" />
-        <Button Content="清理" Classes="ghost" Click="OnClear" />
-      </StackPanel>
+    <!-- ===================== 手机版式 ===================== -->
+    <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding !IsTablet}">
+
+      <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="4,0,4,12">
+        <StackPanel Grid.Column="0">
+          <TextBlock Text="{Binding TaskCountText}" Classes="h1" />
+          <TextBlock Text="{Binding RunningCountText}" Classes="tiny" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+          <Button Content="全部取消" Classes="ghost" FontSize="15" MinHeight="36" Padding="10,6"
+                  Click="OnCancelAll" />
+          <Button Content="清理" Classes="ghost" FontSize="15" MinHeight="36" Padding="10,6"
+                  Click="OnClear" />
+        </StackPanel>
+      </Grid>
+
+      <Border Grid.Row="1" Classes="group" Margin="0,0,0,12">
+        <ListBox ItemsSource="{Binding Center.Tasks}">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Spacing="8" Margin="16,12">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Grid.Column="0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Text="{Binding StateText}" Classes="tiny" Margin="8,0,0,0" />
+                </Grid>
+                <ProgressBar Value="{Binding Percent}" Maximum="100" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Grid.Column="0" Text="{Binding DoneText}" Classes="tiny" />
+                  <TextBlock Grid.Column="1" Text="{Binding SpeedText}" Classes="tiny" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button Content="暂停" Classes="ghost" FontSize="15" MinHeight="34" Padding="10,4"
+                          IsVisible="{Binding CanPause}" Click="OnPause" />
+                  <Button Content="继续" Classes="ghost" FontSize="15" MinHeight="34" Padding="10,4"
+                          IsVisible="{Binding CanResume}" Click="OnResume" />
+                  <Button Content="取消" Classes="ghost" FontSize="15" MinHeight="34" Padding="10,4"
+                          Foreground="{DynamicResource Danger}" IsVisible="{Binding CanCancel}" Click="OnCancel" />
+                </StackPanel>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <TextBlock Grid.Row="2" Classes="tiny"
+                 Text="切到后台后系统可能冻结进程；回到前台会继续（断点续传不丢进度）。" />
     </Grid>
 
-    <Border Grid.Row="1" Classes="card" Padding="0" Margin="0,10,0,0">
-      <ListBox ItemsSource="{Binding Center.Tasks}" Background="Transparent">
-        <ListBox.ItemTemplate>
-          <DataTemplate>
-            <StackPanel Spacing="6" Margin="12,10">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Grid.Column="0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="1" Text="{Binding StateText}" Classes="tiny" Margin="8,0,0,0" />
-              </Grid>
-              <ProgressBar Value="{Binding Percent}" Maximum="100" />
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Grid.Column="0" Text="{Binding DoneText}" Classes="tiny" />
-                <TextBlock Grid.Column="1" Text="{Binding SpeedText}" Classes="tiny" />
-              </Grid>
-              <TextBlock Text="{Binding Message}" Classes="tiny" TextWrapping="Wrap" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="暂停" Classes="ghost" IsVisible="{Binding CanPause}" Click="OnPause" />
-                <Button Content="继续" Classes="ghost" IsVisible="{Binding CanResume}" Click="OnResume" />
-                <Button Content="取消" Classes="danger" IsVisible="{Binding CanCancel}" Click="OnCancel" />
-              </StackPanel>
-            </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-    </Border>
+    <!-- ===================== 平板版式（列表 + 详情） ===================== -->
+    <Grid ColumnDefinitions="420,*" IsVisible="{Binding IsTablet}">
 
-    <TextBlock Grid.Row="2" Classes="tiny" TextWrapping="Wrap" Margin="2,10,2,0"
-               Text="提示：切到后台后系统可能冻结进程，下载会在回到前台后继续（断点续传不会丢进度）。" />
+      <Border Grid.Column="0" Classes="group">
+        <Grid RowDefinitions="Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="18,14,12,8">
+            <StackPanel Grid.Column="0">
+              <TextBlock Text="{Binding TaskCountText}" Classes="h1" />
+              <TextBlock Text="{Binding RunningCountText}" Classes="tiny" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+              <Button Content="全部取消" Classes="ghost" FontSize="15" MinHeight="34" Padding="8,4"
+                      Click="OnCancelAll" />
+              <Button Content="清理" Classes="ghost" FontSize="15" MinHeight="34" Padding="8,4"
+                      Click="OnClear" />
+            </StackPanel>
+          </Grid>
+
+          <ListBox Grid.Row="1" ItemsSource="{Binding Center.Tasks}"
+                   SelectedItem="{Binding SelectedTask}">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="*,Auto" Height="68" Margin="16,0">
+                  <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <ProgressBar Value="{Binding Percent}" Maximum="100" />
+                    <TextBlock Text="{Binding SpeedText}" Classes="tiny" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding StateText}" Classes="tiny"
+                             VerticalAlignment="Center" Margin="8,0,0,0" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+
+      <!-- 右栏：选中任务详情 -->
+      <Border Grid.Column="1" Classes="group" Padding="24" Margin="24,0,0,0">
+        <Panel>
+          <StackPanel Spacing="16" IsVisible="{Binding HasSelectedTask}">
+            <TextBlock Text="任务详情" Classes="sectionHeader" Margin="0" />
+            <TextBlock Text="{Binding SelectedTask.Name}" Classes="h1" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding SelectedTask.StateText}" Classes="sub" />
+
+            <Grid ColumnDefinitions="Auto,*">
+              <TextBlock Grid.Column="0" Text="{Binding SelectedTask.Percent, StringFormat='{}{0:0.0}%'}"
+                         FontSize="44" FontWeight="Bold" Foreground="{DynamicResource Primary}" />
+            </Grid>
+
+            <ProgressBar Value="{Binding SelectedTask.Percent}" Maximum="100" Height="6" />
+
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+              <TextBlock Grid.Row="0" Grid.Column="0" Text="已下载" Classes="tiny" />
+              <TextBlock Grid.Row="0" Grid.Column="1" Text="速度" Classes="tiny" />
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding SelectedTask.DoneText}" Margin="0,4,0,0" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedTask.SpeedText}" Margin="0,4,0,0" />
+            </Grid>
+
+            <StackPanel Spacing="4">
+              <TextBlock Text="保存到" Classes="tiny" />
+              <TextBlock Text="{Binding SelectedTask.Dest}" Classes="sub" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Border Classes="separator" Margin="0" />
+
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Button Content="暂停" Classes="ghost" IsVisible="{Binding SelectedTask.CanPause}"
+                      Click="OnDetailPause" />
+              <Button Content="继续" Classes="ghost" IsVisible="{Binding SelectedTask.CanResume}"
+                      Click="OnDetailResume" />
+              <Button Content="取消任务" Classes="danger" IsVisible="{Binding SelectedTask.CanCancel}"
+                      Click="OnDetailCancel" />
+            </StackPanel>
+          </StackPanel>
+
+          <TextBlock Text="在左侧选一个任务，这里显示详情" Classes="sub"
+                     IsVisible="{Binding !HasSelectedTask}" VerticalAlignment="Center"
+                     HorizontalAlignment="Center" />
+        </Panel>
+      </Border>
+    </Grid>
   </Grid>
 </UserControl>
