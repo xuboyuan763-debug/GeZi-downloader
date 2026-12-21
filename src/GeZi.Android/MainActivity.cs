@@ -28,7 +28,6 @@ using Android.Views;
 using Avalonia;
 using Avalonia.Android;
 using GeZi.Mobile;
-using GeZi.Mobile.Services;
 
 namespace GeZi.Android
 {

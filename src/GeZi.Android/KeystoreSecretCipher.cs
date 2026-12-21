@@ -16,6 +16,7 @@
 
 using System;
 using GeZi.Core.Support;
+using Java.Security;
 using Javax.Crypto;
 using Javax.Crypto.Spec;
 
@@ -177,13 +178,14 @@ namespace GeZi.Android
             }
         }
 
-        private IKey LoadKey()
+        private Java.Security.IKey LoadKey()
         {
             try
             {
                 var ks = global::Java.Security.KeyStore.GetInstance(KeyStoreName);
                 ks.Load(null);
-                return ks.GetKey(Alias, null) as IKey;
+                // KeyStore.GetKey 的静态类型是 Java.Security.IKey（SecretKey 的父接口）。
+                return ks.GetKey(Alias, null) as Java.Security.IKey;
             }
             catch
             {
