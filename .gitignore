@@ -22,6 +22,8 @@ docs/*
 !docs/RELEASE-CHECKLIST.md
 !docs/OPTIMIZATION-STATUS.md
 !docs/MULTI-PAN.md
+# Android 移植说明（2026-12-21）：改动面、四网盘矩阵、六项平台依赖对等实现、未验证清单
+!docs/ANDROID-PORT.md
 # 交接手携包：下一个接手的人/AI 只靠这几份文件，必须随仓库走
 !docs/handoff/
 
