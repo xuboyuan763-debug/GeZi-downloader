@@ -97,6 +97,8 @@ jobs:
           dotnet publish src/GeZi.Android/GeZi.Android.csproj
           -c Release -f net8.0-android
           -p:AndroidPackageFormat=apk
+          -p:RunAOTCompilation=false
+          -p:AndroidEnableProfiledAot=false
           -p:AndroidSdkDirectory="$ANDROID_HOME"
           -p:JavaSdkDirectory="$JAVA_HOME"
           -p:AndroidKeyStore=true
@@ -143,11 +145,15 @@ jobs:
 
       # 共享库现在是 net48;net8.0 双目标。net48 这条路只有这里会去编它，
       # 删掉这个 job 等于让桌面端在无人察觉的情况下烂掉。
+      # ⚠️ 这里**不**用 GeZi.slnx：`.slnx` 是 SDK 9.0.200+ / VS 17.13 才认的格式，
+      #    而本仓库的 global.json 钉在 8.0（android 工作负载要求 8.0 带）——
+      #    用 8.0.x 的 SDK 跑 `dotnet build GeZi.slnx` 会直接 MSB4068（<Solution> 无法识别）。
+      #    改为构建主工程：它会连带编译四个共享库，覆盖范围相同。
       - name: Restore
-        run: dotnet restore GeZi.slnx
+        run: dotnet restore src/GeZi/GeZi.csproj
 
       - name: Build (Release, warnings as errors)
         run: >
-          dotnet build GeZi.slnx -c Release -t:Rebuild --no-restore
+          dotnet build src/GeZi/GeZi.csproj -c Release -t:Rebuild --no-restore
           -nodeReuse:false -m:1 -p:UseSharedCompilation=false
           -p:TreatWarningsAsErrors=true

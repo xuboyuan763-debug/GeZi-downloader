@@ -27,7 +27,17 @@
 
     <!-- 打包时要把 .NET 运行时一起塞进去，手机上没有 .NET。 -->
     <RuntimeIdentifiers>android-arm64;android-arm</RuntimeIdentifiers>
+    <!--
+      🚨 不开 trimming，因此也**必须**显式关掉 AOT：
+      .NET 8 的 Android Release 默认开 RunAOTCompilation，而它要求 trimming 打开，
+      两者一起打就会报 XA1030（CI 第一轮就撞上了）。
+      为什么不开 trimming：界面用的是反射绑定（AvaloniaUseCompiledBindingsByDefault=false），
+      trimming 会把反射目标当成「没人用」裁掉 —— 表现是「点按钮没反应」这种运行时才发现的坑。
+      体积换可靠性，手机上这个交换划算。
+    -->
     <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
   </PropertyGroup>
