@@ -57,6 +57,7 @@ namespace GeZi.Mobile.Views
             shell.Parse.ClipboardReader = () => ReadClipboardAsync(top);
             shell.Accounts.ClipboardReader = () => ReadClipboardAsync(top);
             shell.SettingsVm.DirectoryPicker = () => PickFolderAsync(top);
+            shell.Parse.QRCodePicker = () => PickImageFileAsync(top);
         }
 
         private static async Task<string> ReadClipboardAsync(TopLevel top)
@@ -71,6 +72,44 @@ namespace GeZi.Mobile.Views
             catch
             {
                 // Android 10+ 后台读剪贴板会被系统拒绝 —— 当作「没取到」，由界面提示用户。
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 挑一张图片给二维码识别用。Android 上走系统相册/文件选择器（SAF），
+        /// 拿到的 IStorageFile 用 TryGetLocalPath 折成本地路径 —— 识别本身在
+        /// Providers.Qr.QrDecoder 里（SkiaSharp 解码 + ZXing 多轮尝试）。
+        /// </summary>
+        private static async Task<string> PickImageFileAsync(TopLevel top)
+        {
+            try
+            {
+                var provider = top.StorageProvider;
+                if (provider == null || !provider.CanOpen)
+                    return null;
+
+                var files = await provider.OpenFilePickerAsync(new FilePickerOpenOptions
+                {
+                    Title = "选择二维码图片",
+                    AllowMultiple = false,
+                    FileTypeFilter = new[]
+                    {
+                        new FilePickerFileType("图片")
+                        {
+                            Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp", "*.gif" },
+                            MimeTypes = new[] { "image/*" },
+                        },
+                    },
+                }).ConfigureAwait(true);
+
+                if (files == null || files.Count == 0)
+                    return null;
+
+                return files[0].TryGetLocalPath();
+            }
+            catch
+            {
                 return null;
             }
         }

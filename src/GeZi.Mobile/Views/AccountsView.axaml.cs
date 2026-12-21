@@ -44,6 +44,13 @@ namespace GeZi.Mobile.Views
                 await vm.PasteIntoAsync(row);
         }
 
+        private void OnWebLogin(object sender, RoutedEventArgs e)
+        {
+            var row = RowOf(sender);
+            if (row != null && row.WebLoginCommand != null)
+                row.WebLoginCommand.Execute(null);
+        }
+
         private void OnLogout(object sender, RoutedEventArgs e)
         {
             var row = RowOf(sender);

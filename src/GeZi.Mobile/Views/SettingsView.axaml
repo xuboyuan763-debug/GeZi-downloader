@@ -94,6 +94,26 @@
           </StackPanel>
 
           <StackPanel Spacing="7">
+            <TextBlock Text="诊断" Classes="sectionHeader" />
+            <Border Classes="group">
+              <StackPanel>
+                <Border Classes="row">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="TLS 通道自检" />
+                    <TextBlock Classes="tiny"
+                               Text="对夸克 / UC / 阿里各做一次真实握手，报出协议、密码套件与 ALPN。Android 的 TLS 栈与桌面端不同，能否过网盘侧的指纹过滤只能实测。" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="separator" />
+                <Border Classes="row" Padding="8,8">
+                  <Button Content="开始自检" Classes="ghost" FontSize="16" MinHeight="40"
+                          Padding="10,8" Command="{Binding TlsProbeCommand}" />
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <StackPanel Spacing="7">
             <TextBlock Text="关于" Classes="sectionHeader" />
             <Border Classes="group">
               <StackPanel>

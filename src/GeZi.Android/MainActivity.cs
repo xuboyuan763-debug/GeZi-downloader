@@ -16,7 +16,11 @@
 
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using Android.Util;
+using GeZi.Core.Api;
+using GeZi.Mobile.Services;
+using GeZi.Providers.Shared;
 using Android.App;
 using Android.Content.PM;
 using Android.OS;
@@ -75,6 +79,23 @@ namespace GeZi.Android
         {
             // 分阶段打点：万一还是闪退，logcat 里能立刻看出停在「路径注入」还是「Avalonia 初始化」。
             Log.Info(Tag, "OnCreate 进入");
+
+            // ① 机密盒子（DPAPI → Android Keystore）。
+            //    🚨 必须在 base.OnCreate（构造 Avalonia App → AccountVault 读档案）**之前**注入，
+            //    否则首批档案会用兜底实现解密，表现是「升级后账号全掉线」。
+            try
+            {
+                var cipher = new KeystoreSecretCipher();
+                GeZi.Core.Support.SecretCipherHost.Current = cipher;
+                Log.Info(Tag, "机密盒子=" + cipher.Describe + " 可用=" + cipher.IsAvailable);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn(Tag, "Keystore 注入失败，退回内置 AES-GCM：" + ex.Message);
+            }
+
+            // ② 内嵌网页登录（WebView2 → 系统 WebView + CookieManager）。
+            AppHooks.WebLogin = StartWebLoginAsync;
             // 🚨 必须在 base.OnCreate 之前注入：base 里会立刻构造 Avalonia App，
             //    AppBoot 紧接着就读 MobilePaths.Current 去加载设置和账号档案。
             //    顺序反了的话，账号会被读写到「当前工作目录」下的一个临时目录里
@@ -183,6 +204,31 @@ namespace GeZi.Android
             catch
             {
                 // 权限拿不到不影响启动：下载会落到应用专属目录。
+            }
+        }
+
+        /// <summary>
+        /// 打开系统 WebView 登录页，返回该网盘的 Cookie（用户取消返回 null）。
+        /// 与桌面端「WebView2 登录窗口 → 读 Cookie」完全同构：同一个站、同一套 Cookie 语义。
+        /// </summary>
+        private Task<string> StartWebLoginAsync(PanKind kind)
+        {
+            try
+            {
+                var tcs = new TaskCompletionSource<string>();
+                LoginWebActivity.Pending = tcs;
+
+                var intent = new global::Android.Content.Intent(this, typeof(LoginWebActivity));
+                intent.PutExtra(LoginWebActivity.ExtraUrl, AppHooks.LoginUrlOf(kind));
+                intent.PutExtra(LoginWebActivity.ExtraTitle,
+                    "登录 " + PanUrlParser.DisplayNameOf(kind));
+                StartActivity(intent);
+                return tcs.Task;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn(Tag, "启动登录页失败：" + ex.Message);
+                return Task.FromResult<string>(null);
             }
         }
 

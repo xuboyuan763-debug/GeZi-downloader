@@ -372,8 +372,26 @@ namespace GeZi.Core.Support
                 return sha.ComputeHash(entropy ?? LegacyEntropy);
         }
 
+        private static ISecretCipher PlatformCipher()
+        {
+            var c = SecretCipherHost.Current;
+            try
+            {
+                return c != null && c.IsAvailable ? c : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         private static byte[] DoProtect(byte[] raw, byte[] entropy)
         {
+            // 优先交给平台机密盒子（Android 上是 Keystore：密钥不可导出、在 TEE 里）。
+            var platform = PlatformCipher();
+            if (platform != null)
+                return platform.Encrypt(raw);
+
             byte[] key = DeriveKey(entropy);
             byte[] nonce = new byte[NonceSize];
             using (var rng = RandomNumberGenerator.Create())
@@ -394,7 +412,30 @@ namespace GeZi.Core.Support
         private static bool TryDoUnprotect(byte[] enc, byte[] entropy, out byte[] raw)
         {
             raw = null;
-            if (enc == null || enc.Length < NonceSize + TagSize)
+            if (enc == null)
+                return false;
+
+            // 平台机密盒子先试（Keystore 解不开会返回 null，再走下面的内置实现 ——
+            // 这样「先用内置实现、后来换成 Keystore」的既有密文仍然能读出来）。
+            var platform = PlatformCipher();
+            if (platform != null)
+            {
+                try
+                {
+                    var bytes = platform.Decrypt(enc);
+                    if (bytes != null)
+                    {
+                        raw = bytes;
+                        return true;
+                    }
+                }
+                catch
+                {
+                    // Keystore 抛了（密钥被清、设备重置）→ 当解不开，继续试内置实现。
+                }
+            }
+
+            if (enc.Length < NonceSize + TagSize)
                 return false;
 
             try

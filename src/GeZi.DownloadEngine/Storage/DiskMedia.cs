@@ -8,6 +8,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
@@ -163,6 +164,12 @@ public static class DiskMedia
         if (Forced.HasValue) return Forced.Value;
         if (string.IsNullOrEmpty(path)) return DiskMediaKind.Unknown;
 
+#if !NETFRAMEWORK
+        // Android / Linux：没有盘符，也没有 IOCTL_STORAGE_QUERY_PROPERTY。
+        // 标准做法是读 sysfs（`/sys/block/<dev>/queue/rotational`）—— 这就是「这块盘是
+        // 旋转介质还是闪存」的权威来源，内核自己就是这么判的，不是猜。
+        return DetectForPathLinux(path);
+#else
         char drive;
         try
         {
@@ -178,6 +185,7 @@ public static class DiskMedia
         }
 
         return DetectCached(drive);
+#endif
     }
 
     /// <summary>探测指定盘符。</summary>
@@ -228,6 +236,195 @@ public static class DiskMedia
     /// 也按机械盘处理 —— 网络位置和挂载点背后是什么盘谁也不知道。
     /// </para>
     /// </summary>
+#if !NETFRAMEWORK
+    // ===================== Android / Linux：sysfs 实现 =====================
+    //
+    // 与 Windows 那套 IOCTL 的对应关系：
+    //   StorageDeviceProperty.BusType == BusTypeUsb  →  /sys/block/<dev>/removable == "1"
+    //   DeviceSeekPenaltyDescriptor（有无寻道代价）  →  /sys/block/<dev>/queue/rotational
+    //
+    // 设备名怎么来：/proc/self/mountinfo 里每行带「挂载点」与「major:minor」，
+    // 用「最长前缀」找到 path 所属的挂载点，再用 /sys/dev/block/<major>:minor 反查真实块设备名。
+    // 这一步不能省：Android 的用户存储通常是 dm-0（device-mapper）或 /dev/block/vold/*，
+    // 直接拿路径猜设备名一定错。
+
+    private static readonly ConcurrentDictionary<string, DiskMediaKind> DevCache =
+        new ConcurrentDictionary<string, DiskMediaKind>();
+
+    private static readonly ConcurrentDictionary<string, bool> RemovableCache =
+        new ConcurrentDictionary<string, bool>();
+
+    private static DiskMediaKind DetectForPathLinux(string path)
+    {
+        string dev = ResolveBlockDevice(path);
+        if (string.IsNullOrEmpty(dev))
+            return DiskMediaKind.Unknown;
+
+        DiskMediaKind cached;
+        if (DevCache.TryGetValue(dev, out cached))
+            return cached;
+
+        DiskMediaKind kind = ProbeRotational(dev);
+        if (kind != DiskMediaKind.Unknown)
+            DevCache[dev] = kind;   // 与 Windows 同一策略：只缓存确定结论
+        return kind;
+    }
+
+    private static bool IsRemovableLinux(string path)
+    {
+        string dev = ResolveBlockDevice(path);
+        if (string.IsNullOrEmpty(dev))
+            return false;
+
+        bool cached;
+        if (RemovableCache.TryGetValue(dev, out cached))
+            return cached;
+
+        bool removable = ReadSysInt("/sys/block/" + dev + "/removable") == 1;
+        if (removable)
+            RemovableCache[dev] = true;
+        return removable;
+    }
+
+    /// <summary>
+    /// path 背后是哪个块设备（"sda1" / "mmcblk0p1" / "dm-0" …），拿不到返回 null。
+    /// </summary>
+    private static string ResolveBlockDevice(string path)
+    {
+        try
+        {
+            string full;
+            try { full = Path.GetFullPath(path); } catch { full = path; }
+
+            string bestMount = null;
+            string bestDevId = null;
+            string bestFs = null;
+
+            foreach (var line in File.ReadLines("/proc/self/mountinfo"))
+            {
+                // 字段：id parent major:minor root mountpoint options ... - fstype source superopts
+                var parts = line.Split(' ');
+                if (parts.Length < 10)
+                    continue;
+
+                string mountPoint = UnescapeMount(parts[4]);
+                string devId = parts[2];
+
+                // 只看「真文件系统」：tmpfs/overlay 之类没有块设备意义。
+                int dash = Array.IndexOf(parts, "-");
+                string fstype = dash >= 0 && dash + 1 < parts.Length ? parts[dash + 1] : "";
+
+                if (full != mountPoint && !full.StartsWith(mountPoint.TrimEnd('/') + "/", StringComparison.Ordinal))
+                    continue;
+                if (mountPoint == "/" && full != "/" && !full.StartsWith("/", StringComparison.Ordinal))
+                    continue;
+
+                // 最长前缀胜出（/data 比 / 更具体）
+                if (bestMount == null || mountPoint.Length > bestMount.Length)
+                {
+                    bestMount = mountPoint;
+                    bestDevId = devId;
+                    bestFs = fstype;
+                }
+            }
+
+            if (bestDevId == null)
+                return null;
+
+            // tmpfs / overlay / fuse（FUSE 的 sd 卡在 Android 上很常见）都没有 block 设备可查。
+            if (bestFs == "tmpfs" || bestFs == "overlay" || bestFs == "proc"
+                || bestFs == "sysfs" || bestFs == "devpts" || bestFs == "cgroup2")
+                return null;
+
+            // major:minor → /sys/dev/block/<id> 是个符号链接，指向真实的 /sys/devices/.../block/<name>
+            string link = "/sys/dev/block/" + bestDevId;
+            string target = null;
+            try { target = new DirectoryInfo(link).LinkTarget; } catch { }
+
+            if (string.IsNullOrEmpty(target))
+                return null;
+
+            string name = Path.GetFileName(target.TrimEnd('/'));
+            return string.IsNullOrEmpty(name) ? null : name;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>读 sysfs 里的整数；读不到返回 -1（不抛）。</summary>
+    private static int ReadSysInt(string file)
+    {
+        try
+        {
+            string text = File.ReadAllText(file).Trim();
+            int v;
+            return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) ? v : -1;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
+
+    /// <summary>
+    /// rotational == 0 → 非旋转（闪存/NVMe/UFS）；== 1 → 机械盘。
+    /// device-mapper（dm-0）本身没有这个文件，要看它的 slaves。
+    /// </summary>
+    private static DiskMediaKind ProbeRotational(string dev)
+    {
+        int rot = ReadSysInt("/sys/block/" + dev + "/queue/rotational");
+        if (rot < 0)
+        {
+            // dm-0 这类映射设备：取第一个 slave 的结论
+            try
+            {
+                string slavesDir = "/sys/block/" + dev + "/slaves";
+                if (Directory.Exists(slavesDir))
+                {
+                    foreach (var slave in Directory.GetDirectories(slavesDir))
+                    {
+                        rot = ReadSysInt(Path.Combine(slave, "queue", "rotational"));
+                        if (rot >= 0)
+                            break;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        if (rot == 0) return DiskMediaKind.Ssd;
+        if (rot == 1) return DiskMediaKind.Hdd;
+        return DiskMediaKind.Unknown;
+    }
+
+    /// <summary>mountinfo 里的空格等字符会被转义成 \040 这种八进制。</summary>
+    private static string UnescapeMount(string s)
+    {
+        if (string.IsNullOrEmpty(s) || s.IndexOf('\\') < 0)
+            return s;
+
+        var sb = new System.Text.StringBuilder(s.Length);
+        for (int i = 0; i < s.Length; i++)
+        {
+            if (s[i] == '\\' && i + 3 < s.Length)
+            {
+                int code;
+                if (int.TryParse(s.Substring(i + 1, 3), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out code))
+                {
+                    sb.Append((char)code);
+                    i += 3;
+                    continue;
+                }
+            }
+            sb.Append(s[i]);
+        }
+        return sb.ToString();
+    }
+#endif
+
     public static bool TreatsAsHdd(string path)
     {
         return DetectForPath(path) != DiskMediaKind.Ssd;
@@ -252,6 +449,10 @@ public static class DiskMedia
     /// </summary>
     public static bool IsUsbAttached(string path)
     {
+#if !NETFRAMEWORK
+        // Android：USB/读卡器的判据是 sysfs 的 `removable`（1 = 可热插拔介质）。
+        return IsRemovableLinux(path);
+#else
         char drive = DriveOf(path);
         if (drive == '\0') return false;
 
@@ -261,6 +462,7 @@ public static class DiskMedia
         bool usb = ProbeUsbBus(drive);
         if (usb) UsbCache[drive] = true;   // 只缓存确定结论，与 DetectCached 同一策略
         return usb;
+#endif
     }
 
     /// <summary>

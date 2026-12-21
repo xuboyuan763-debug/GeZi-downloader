@@ -22,6 +22,10 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
 
@@ -84,11 +88,77 @@ namespace GeZi.Core.Support
                 AllowAutoRedirect = false,
                 ConnectTimeout = TimeSpan.FromSeconds(20),
                 PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+
+                // 🚨 TLS 参数**显式**给全，不吃运行时默认值：
+                //   · ALPN 只谈 http/1.1 —— 桌面端那条 OpenSSL 通道本来就是 h1，
+                //     混进 h2 会让「同一条链在两端行为不同」，排查时无从对照；
+                //   · 禁止重协商（网盘 API 不需要，且它是历史攻击面）；
+                //   · 吊销检查关掉：桌面 OpenSSL 通道也只做链验证，两端保持一致。
+                SslOptions = new SslClientAuthenticationOptions
+                {
+                    ApplicationProtocols = new List<SslApplicationProtocol> { SslApplicationProtocol.Http11 },
+                    AllowRenegotiation = false,
+                    CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
+                    EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+                },
             };
             var client = new HttpClient(handler);
             // 单请求超时由每个调用点的 CancellationToken 控制，别让 HttpClient 整体掐断长传输。
             client.Timeout = Timeout.InfiniteTimeSpan;
             return client;
+        }
+
+        /// <summary>
+        /// TLS 通道自检（2026-12-21 新增）：对目标主机做一次真实的握手，把协商结果交回来。
+        /// <para>
+        /// 为什么需要：桌面端必须走 OpenSSL 3.5.7，是因为 <c>pan.quark.cn</c> / <c>pc-api.uc.cn</c>
+        /// 的 ALB 按 ClientHello 的 supported_groups 大小过滤（阈值约 1600 字节）。
+        /// Android 的 .NET 用系统 TLS 栈（BoringSSL/Conscrypt），ClientHello 形状完全不同 ——
+        /// **能不能过那道过滤，只有真机握手才知道**。这里把「协议版本 / 密码套件 / ALPN」报出来，
+        /// 让用户（或日志）能一眼看出这台设备谈成了什么，而不是靠猜。
+        /// </para>
+        /// </summary>
+        public static string Probe(string host, int port = 443)
+        {
+            if (string.IsNullOrEmpty(host))
+                return "主机名为空";
+
+            try
+            {
+                using (var tcp = new TcpClient())
+                {
+                    var task = tcp.ConnectAsync(host, port);
+                    if (!task.Wait(15000))
+                        return "连接超时（15s）";
+
+                    using (var ssl = new SslStream(tcp.GetStream(), false))
+                    {
+                        ssl.AuthenticateAsClient(new SslClientAuthenticationOptions
+                        {
+                            TargetHost = host,
+                            ApplicationProtocols = new List<SslApplicationProtocol> { SslApplicationProtocol.Http11 },
+                            AllowRenegotiation = false,
+                            CertificateRevocationCheckMode = X509RevocationMode.NoCheck,
+                            EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+                        });
+
+                        string alpn = ssl.NegotiatedApplicationProtocol == SslApplicationProtocol.Http11
+                            ? "http/1.1"
+                            : ssl.NegotiatedApplicationProtocol.ToString();
+
+                        var cert = ssl.RemoteCertificate as X509Certificate2;
+                        return host + " → " + ssl.SslProtocol
+                            + "，套件 " + ssl.NegotiatedCipherSuite
+                            + "，ALPN " + alpn
+                            + "，证书 " + (cert != null ? cert.GetNameInfo(X509NameType.SimpleName, false) : "?");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                var inner = ex is AggregateException && ex.InnerException != null ? ex.InnerException : ex;
+                return host + " 握手失败：" + inner.Message;
+            }
         }
 
         // ---------------- 响应类型（与桌面端逐字段对齐） ----------------

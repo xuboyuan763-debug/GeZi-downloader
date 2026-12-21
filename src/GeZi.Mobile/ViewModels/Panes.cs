@@ -121,6 +121,7 @@ namespace GeZi.Mobile.ViewModels
             DownloadAllCommand = new AsyncCommand(() => DownloadAsync(true), () => Items.Count > 0, OnError);
             UpCommand = new AsyncCommand(UpAsync, () => _stack.Count > 0, OnError);
             PasteCommand = new AsyncCommand(PasteAsync, null, OnError);
+            ScanQrCommand = new AsyncCommand(ScanQrAsync, null, OnError);
         }
 
         public ObservableCollection<ShareRow> Items { get; private set; }
@@ -137,6 +138,14 @@ namespace GeZi.Mobile.ViewModels
         public AsyncCommand DownloadAllCommand { get; private set; }
         public AsyncCommand UpCommand { get; private set; }
         public AsyncCommand PasteCommand { get; private set; }
+
+        /// <summary>
+        /// 从相册/文件里挑一张二维码图片并识别（桌面端的「二维码识别」功能）。
+        /// 平台层注入：返回图片的本地路径；用户取消返回 null。
+        /// </summary>
+        public Func<System.Threading.Tasks.Task<string>> QRCodePicker { get; set; }
+
+        public AsyncCommand ScanQrCommand { get; private set; }
 
         /// <summary>
         /// 平台层注入：从系统剪贴板取文本（Android 10+ 只允许前台应用读）。
@@ -206,6 +215,40 @@ namespace GeZi.Mobile.ViewModels
             catch (Exception ex)
             {
                 Status = "读剪贴板失败：" + ex.Message;
+            }
+        }
+
+        /// <summary>识别二维码图片 → 把结果填进链接框（不自动解析，让用户先看一眼）。</summary>
+        private async Task ScanQrAsync()
+        {
+            if (QRCodePicker == null)
+            {
+                Status = "当前平台没有接入图片选择";
+                return;
+            }
+
+            string path = await QRCodePicker().ConfigureAwait(true);
+            if (string.IsNullOrWhiteSpace(path))
+                return;
+
+            Status = "正在识别二维码…";
+            try
+            {
+                var result = GeZi.Providers.Qr.QrDecoder.DecodeFile(path);
+                if (result == null || !result.Ok)
+                {
+                    Status = "没识别出内容：" + (result != null ? result.Error : "未知原因");
+                    _log.Warn("二维码识别失败：" + (result != null ? result.Error : "未知原因"));
+                    return;
+                }
+
+                Link = result.Text;
+                Status = "已识别（" + (result.Format ?? "QR") + " / 第 " + (result.Attempt ?? "1") + " 轮）：" + result.Text;
+                _log.Info("二维码识别成功：" + (result.Format ?? "QR") + "，第 " + (result.Attempt ?? "1") + " 轮");
+            }
+            catch (Exception ex)
+            {
+                Status = "识别出错：" + ex.Message;
             }
         }
 
@@ -422,6 +465,11 @@ namespace GeZi.Mobile.ViewModels
         public AsyncCommand SaveCommand { get; set; }
         public AsyncCommand ValidateCommand { get; set; }
         public RelayCommand LogoutCommand { get; set; }
+
+        /// <summary>内嵌网页登录（平台层提供；没有就隐藏按钮）。</summary>
+        public AsyncCommand WebLoginCommand { get; set; }
+
+        public bool CanWebLogin { get { return AppHooks.HasWebLogin; } }
     }
 
     /// <summary>
@@ -512,9 +560,43 @@ namespace GeZi.Mobile.ViewModels
                 }
 
                 row.SaveCommand = new AsyncCommand(() => SaveAsync(row), null, ex => Status = "保存失败：" + ex.Message);
+                row.WebLoginCommand = new AsyncCommand(() => WebLoginAsync(row), () => row.CanWebLogin,
+                    ex => Status = "网页登录失败：" + ex.Message);
                 row.ValidateCommand = new AsyncCommand(() => ValidateAsync(row), null, ex => Status = "校验失败：" + ex.Message);
                 row.LogoutCommand = new RelayCommand(() => Logout(row));
                 Rows.Add(row);
+            }
+        }
+
+        /// <summary>
+        /// 内嵌网页登录：打开系统 WebView 让用户在自己熟悉的网页里登录，
+        /// 完成后由平台层用 CookieManager 把 Cookie 取回来，写进同一个档案通道。
+        /// </summary>
+        private async Task WebLoginAsync(PanAccountRow row)
+        {
+            if (!AppHooks.HasWebLogin)
+            {
+                Status = "当前平台不支持内嵌登录，请用粘贴通道";
+                return;
+            }
+
+            Status = "正在打开 " + row.DisplayName + " 登录页…";
+            try
+            {
+                string cookie = await AppHooks.WebLogin(row.Kind).ConfigureAwait(true);
+                if (string.IsNullOrWhiteSpace(cookie))
+                {
+                    Status = "已取消网页登录（没有取到 Cookie）";
+                    return;
+                }
+
+                row.Input = cookie;
+                Status = "已从登录页取到 Cookie，正在保存并校验…";
+                await SaveAsync(row).ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                Status = "网页登录出错：" + ex.Message;
             }
         }
 
@@ -649,9 +731,39 @@ namespace GeZi.Mobile.ViewModels
             _paths = paths;
             _log = log;
             SaveCommand = new RelayCommand(Save);
+            TlsProbeCommand = new AsyncCommand(ProbeTlsAsync, null, ex => Status = "自检出错：" + ex.Message);
         }
 
         public RelayCommand SaveCommand { get; private set; }
+
+        /// <summary>
+        /// TLS 通道自检：对三家关键 API 主机各做一次真实握手，报出协议/套件/ALPN。
+        /// Android 的 TLS 栈与桌面端（OpenSSL 3.5.7）完全不同，能不能过网盘那道
+        /// 「ClientHello 指纹过滤」只能实测 —— 这个按钮就是那台「测量仪」。
+        /// </summary>
+        public AsyncCommand TlsProbeCommand { get; private set; }
+
+        private async Task ProbeTlsAsync()
+        {
+            Status = "正在做 TLS 握手自检（最多 45 秒）…";
+            try
+            {
+                var lines = await Task.Run(() => new[]
+                {
+                    GeZi.Core.Support.OpenSslTls.Probe("pan.quark.cn"),
+                    GeZi.Core.Support.OpenSslTls.Probe("pc-api.uc.cn"),
+                    GeZi.Core.Support.OpenSslTls.Probe("www.alipan.com"),
+                }).ConfigureAwait(true);
+
+                Status = string.Join("\n", lines);
+                foreach (var l in lines)
+                    _log.Info("[TLS 自检] " + l);
+            }
+            catch (Exception ex)
+            {
+                Status = "自检失败：" + ex.Message;
+            }
+        }
 
         /// <summary>分组列数：手机 1 列、平板 2 列。</summary>
         public int Columns
