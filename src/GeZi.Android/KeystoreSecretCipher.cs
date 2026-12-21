@@ -137,7 +137,10 @@ namespace GeZi.Android
 
                 using (var cipher = Cipher.GetInstance(Transformation))
                 {
-                    cipher.Init(2 /* DECRYPT_MODE */, key, new GCMParameterSpec(TagBits, iv));
+                    // 2 = DECRYPT_MODE。用 (CipherMode)2 而不是枚举成员名：
+                    // Xamarin 绑定里这个枚举叫 CipherMode，成员名跨版本改过，
+                    // 而 JDK 的常量值（ENCRYPT_MODE=1 / DECRYPT_MODE=2）永远不变。
+                    cipher.Init((CipherMode)2, key, new GCMParameterSpec(TagBits, iv));
                     return cipher.DoFinal(cipherText);
                 }
             }
@@ -158,9 +161,7 @@ namespace GeZi.Android
 
                 using (var cipher = Cipher.GetInstance(Transformation))
                 {
-                    // 1 = ENCRYPT_MODE。这里用字面量而不是 Cipher.EncryptMode：
-                    // 那是 Xamarin 绑定的常量名，跨版本改过名，而 JDK 的常量值不会变。
-                    cipher.Init(1, key);
+                    cipher.Init((CipherMode)1, key);
                     var body = cipher.DoFinal(plain ?? Array.Empty<byte>());
                     var iv = cipher.GetIV();
                     if (iv == null || iv.Length == 0)
