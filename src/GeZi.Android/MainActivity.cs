@@ -16,6 +16,7 @@
 
 using System;
 using System.IO;
+using Android.Util;
 using Android.App;
 using Android.Content.PM;
 using Android.OS;
@@ -52,14 +53,21 @@ namespace GeZi.Android
             | ConfigChanges.KeyboardHidden)]
     public class MainActivity : AvaloniaMainActivity<App>
     {
+        private const string Tag = "GeZi";
+
         protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
         {
-            // Skia 是 Avalonia 在 Android 上的唯一渲染后端，必须显式挂上。
-            return base.CustomizeAppBuilder(builder).UseAndroid().UseSkia();
+            // base 里已经挂了 Android 后端与 Skia 渲染（Avalonia.Android 的默认实现）。
+            // 这里**故意不再** .UseAndroid().UseSkia()：重复注册同一个平台后端没有收益，
+            // 却多一个「启动早期就抛异常」的机会 —— 而启动期异常在手机上就等于闪退。
+            Log.Info(Tag, "CustomizeAppBuilder");
+            return base.CustomizeAppBuilder(builder);
         }
 
         protected override void OnCreate(Bundle savedInstanceState)
         {
+            // 分阶段打点：万一还是闪退，logcat 里能立刻看出停在「路径注入」还是「Avalonia 初始化」。
+            Log.Info(Tag, "OnCreate 进入");
             // 🚨 必须在 base.OnCreate 之前注入：base 里会立刻构造 Avalonia App，
             //    AppBoot 紧接着就读 MobilePaths.Current 去加载设置和账号档案。
             //    顺序反了的话，账号会被读写到「当前工作目录」下的一个临时目录里
@@ -68,7 +76,11 @@ namespace GeZi.Android
                 FilesDir != null ? FilesDir.AbsolutePath : System.IO.Path.GetTempPath(),
                 ResolveDownloadDir());
 
+            Log.Info(Tag, "MobilePaths 注入完成：root=" + MobilePaths.Current.Root
+                + " download=" + MobilePaths.Current.DownloadDir);
+
             base.OnCreate(savedInstanceState);
+            Log.Info(Tag, "Avalonia 初始化返回");
 
             RequestWritePermission();
         }
